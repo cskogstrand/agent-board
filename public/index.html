@@ -193,6 +193,20 @@ details.extra summary:hover{color:var(--ink)}
 .toast button{font-weight:650;padding:0 10px;min-height:36px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 
+/* Animate.css v4.1.1 (utdrag): fadeInDown, fadeInUp, headShake, bounceIn. Redusert bevegelse slås av av regelen under. */
+:root{--animate-duration:1s}
+.animate__animated{animation-duration:var(--animate-duration);animation-fill-mode:both}
+.animate__fast{animation-duration:calc(var(--animate-duration)*.8)}
+.animate__faster{animation-duration:calc(var(--animate-duration)/2)}
+@keyframes fadeInDown{0%{opacity:0;transform:translate3d(0,-100%,0)}to{opacity:1;transform:translateZ(0)}}
+.animate__fadeInDown{animation-name:fadeInDown}
+@keyframes fadeInUp{0%{opacity:0;transform:translate3d(0,100%,0)}to{opacity:1;transform:translateZ(0)}}
+.animate__fadeInUp{animation-name:fadeInUp}
+@keyframes headShake{0%{transform:translateX(0)}6.5%{transform:translateX(-6px) rotateY(-9deg)}18.5%{transform:translateX(5px) rotateY(7deg)}31.5%{transform:translateX(-3px) rotateY(-5deg)}43.5%{transform:translateX(2px) rotateY(3deg)}50%{transform:translateX(0)}}
+.animate__headShake{animation-timing-function:ease-in-out;animation-name:headShake}
+@keyframes bounceIn{0%,20%,40%,60%,80%,to{animation-timing-function:cubic-bezier(.215,.61,.355,1)}0%{opacity:0;transform:scale3d(.3,.3,.3)}20%{transform:scale3d(1.1,1.1,1.1)}40%{transform:scale3d(.9,.9,.9)}60%{opacity:1;transform:scale3d(1.03,1.03,1.03)}80%{transform:scale3d(.97,.97,.97)}to{opacity:1;transform:scaleX(1)}}
+.animate__bounceIn{animation-duration:calc(var(--animate-duration)*.75);animation-name:bounceIn}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -217,7 +231,7 @@ details.extra summary:hover{color:var(--ink)}
 
 <script>
 const PAGE_VERSION = '__VERSION__'; // settes av serveren
-const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set() };
+const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set(), fresh:new Set() };
 const HIST_H = 12;
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent');
@@ -343,8 +357,11 @@ function rowHTML(a, opt={}){
   const btn = opt.kid ? '' : arch
     ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(lb)}" title="Hent fram">${icon('restore')}</button>`
     : canArchive(v) && v!=='error' && !shown(a).some(k => !canArchive(gview(k))) ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(lb)}" title="Arkiver">${icon('archive')}</button>` : '';
-  return `<div class="row ${S.changed.has(a.id)?'changed':''}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}">
-    <button class="rm" aria-label="${esc(lb)}${proj?`, ${esc(proj)}`:''}: ${STATUS[v].label}. ${esc(line(a, v))}">
+  // Animasjonsklassene står bare i første tegning etter endringen; lista tegnes på nytt hvert 20. sekund.
+  const anim = S.fresh.has(a.id) ? ' animate__animated animate__fadeInUp animate__faster' : '';
+  const shake = S.changed.has(a.id) && (v==='need'||v==='error') ? ' animate__animated animate__headShake' : '';
+  return `<div class="row ${S.changed.has(a.id)?'changed':''}${anim}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}">
+    <button class="rm${shake}" aria-label="${esc(lb)}${proj?`, ${esc(proj)}`:''}: ${STATUS[v].label}. ${esc(line(a, v))}">
       <span class="mark">${mark(v, v==='working')}</span>
       <span class="name">${esc(lb)}${proj?`<span class="proj"> · ${esc(proj)}</span>`:''}</span>
       <span class="when">${ago(a.updated)}</span>
@@ -435,7 +452,9 @@ function render(){
     + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> flytter, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>Esc</kbd> lukker</p>`;
   // Tegn bare på nytt ved endring, så fokus i en åpen meny ikke forsvinner hvert 20. sekund.
   if ($('#menu-body').innerHTML !== menu) $('#menu-body').innerHTML = menu;
-  S.changed.clear();
+  S.changed.clear(); S.fresh.clear();
+  // Overskriften kommer inn én gang, ved første tegning.
+  if (!S.drawn){ S.drawn = true; $('#headline').classList.add('animate__animated','animate__fadeInDown','animate__fast'); }
   renderUpdate();
   if (S.open) renderSheet();
 }
@@ -447,8 +466,8 @@ function renderUpdate(){
   const u = S.update;
   let html = '';
   if (S.updating) html = `<button class="pill" disabled>Oppdaterer…</button>`;
-  else if (u && u.version !== PAGE_VERSION) html = `<button class="pill" data-act="reload">Last inn v${esc(u.version)}</button>`;
-  else if (u?.available) html = `<button class="pill" data-act="update" title="Henter v${esc(u.latest)} fra GitHub og starter serveren på nytt">Oppdater til v${esc(u.latest)}</button>`;
+  else if (u && u.version !== PAGE_VERSION) html = `<button class="pill animate__animated animate__bounceIn" data-act="reload">Last inn v${esc(u.version)}</button>`;
+  else if (u?.available) html = `<button class="pill animate__animated animate__bounceIn" data-act="update" title="Henter v${esc(u.latest)} fra GitHub og starter serveren på nytt">Oppdater til v${esc(u.latest)}</button>`;
   if ($('#upd').innerHTML !== html) $('#upd').innerHTML = html;
 }
 async function runUpdate(){
@@ -643,13 +662,14 @@ function connect(){
     lastMsg = Date.now();
     const msg = JSON.parse(m.data);
     if (msg.type==='snapshot'){
-      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf; S.update = msg.update || null;
+      S.agents = new Map(msg.agents.map(a=>[a.id,a])); if (!S.drawn) S.fresh = new Set(S.agents.keys()); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf; S.update = msg.update || null;
       if (S.updating && S.update && S.update.version !== PAGE_VERSION) return location.reload();
       render(); openFromHash();
     } else if (msg.type==='agent'){
       const prev = S.agents.get(msg.agent.id);
       S.agents.set(msg.agent.id, msg.agent);
       if (prev && view(prev)!==view(msg.agent)) S.changed.add(msg.agent.id);
+      if (!prev) S.fresh.add(msg.agent.id);
       maybeNotify(prev, msg.agent);
       schedule();
     } else if (msg.type==='update'){
