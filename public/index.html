@@ -60,6 +60,12 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;str
 #menu .mi:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 #menu .sep{border-top:1px solid var(--line);margin:10px 0}
 #menu .theme{width:max-content;margin-bottom:6px}
+#menu h3{font-size:13px;font-weight:600;color:var(--faint);margin:10px 0 6px}
+.seg{display:flex;width:max-content;background:var(--surface);border-radius:12px;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{min-height:38px;padding:0 12px;border-radius:9px;color:var(--muted);font-size:14.5px}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-checked=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 14%,transparent)}
+.proj{color:var(--faint);font-weight:450}
 .theme{display:flex;background:var(--surface);border-radius:12px;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
 .theme button{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;color:var(--faint);transition:color .15s,background .15s}
 .theme button:hover{color:var(--ink)}
@@ -128,6 +134,7 @@ h1,.sh-task{text-wrap:balance}
 .sh-top{display:flex;justify-content:flex-end;align-items:center;margin:0 -10px 12px}
 .close{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--muted);padding:0 10px;min-height:44px}
 .close:hover{color:var(--ink)}
+.sh-proj{margin:0 0 4px;color:var(--muted);font-size:15px}
 .sh-name{font-size:30px;font-weight:680;letter-spacing:-.02em;line-height:1.1;margin:0;overflow-wrap:anywhere}
 .sh-status{display:flex;align-items:center;gap:9px;margin-top:8px;color:var(--muted)}
 .sh-task{font-size:19px;line-height:1.4;margin:22px 0 0}
@@ -198,6 +205,10 @@ details.extra summary:hover{color:var(--ink)}
 const PAGE_VERSION = '__VERSION__'; // settes av serveren
 const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set() };
 const HIST_H = 12;
+const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent');
+// Samtalenavnet hvis Claude Code har et, ellers prosjektet.
+const label = a => a.title || a.name;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const t = ts => Date.parse(ts) || 0;
@@ -298,16 +309,17 @@ function progress(a){
 
 // ---------- liste ----------
 function rowHTML(a, opt={}){
-  const v = view(a);
+  const v = view(a), lb = label(a);
+  const proj = a.title && opt.proj !== false && a.project ? a.project : '';
   const p = progress(a);
   const arch = isHidden(a);
   const btn = opt.kid ? '' : arch
-    ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(a.name)}" title="Hent fram">${icon('restore')}</button>`
-    : canArchive(v) && v!=='error' ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(a.name)}" title="Arkiver">${icon('archive')}</button>` : '';
+    ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(lb)}" title="Hent fram">${icon('restore')}</button>`
+    : canArchive(v) && v!=='error' ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(lb)}" title="Arkiver">${icon('archive')}</button>` : '';
   return `<div class="row ${S.changed.has(a.id)?'changed':''}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}">
-    <button class="rm" aria-label="${esc(a.name)}: ${STATUS[v].label}. ${esc(line(a, v))}">
+    <button class="rm" aria-label="${esc(lb)}${proj?`, ${esc(proj)}`:''}: ${STATUS[v].label}. ${esc(line(a, v))}">
       <span class="mark">${mark(v, v==='working')}</span>
-      <span class="name">${esc(a.name)}</span>
+      <span class="name">${esc(lb)}${proj?`<span class="proj"> · ${esc(proj)}</span>`:''}</span>
       <span class="when">${ago(a.updated)}</span>
       <span class="what">${p?`<span class="prog">${p}</span>&ensp;`:''}${esc(line(a, v))}</span>
     </button>${btn}
@@ -324,8 +336,10 @@ function render(){
     else g.done.push(a);
   }
   const recent = (x,y) => t(y.updated)-t(x.updated);
-  g.need.sort((x,y)=>t(x.statusSince)-t(y.statusSince)); // lengst ventende først
-  g.working.sort(recent); g.done.sort(recent); g.old.sort(recent);
+  const byName = (x,y) => label(x).localeCompare(label(y), 'no');
+  const order = S.sort==='name' ? byName : recent;
+  g.need.sort(S.sort==='name' ? byName : (x,y)=>t(x.statusSince)-t(y.statusSince)); // lengst ventende først
+  g.working.sort(order); g.done.sort(order); g.old.sort(order);
 
   // Overskriften svarer på spørsmålet.
   const n = g.need.length, w = g.working.length, d = g.done.length;
@@ -338,10 +352,24 @@ function render(){
   $('#headline').innerHTML = `<h1>${h1}</h1>${sub?`<p>${sub.charAt(0).toUpperCase()+sub.slice(1)}${sub.endsWith('.')?'':'.'}</p>`:''}`;
   document.title = n ? `(${n}) Agenter` : 'Agenter';
 
-  const grp = (title, list, cls='', extra='') => list.length
-    ? `<section class="group ${cls}"><div class="gh"><h2>${title}</h2><span class="n">${list.length}</span>${extra}</div>${list.map(a=>rowHTML(a)).join('')}</section>` : '';
-  const bulk = g.done.length > 1 ? `<button class="bulk" data-act="archive-done">Arkiver alle</button>` : '';
-  let html = grp('Trenger deg', g.need, 'attn') + grp('Jobber', g.working) + grp('Ferdig', g.done, '', bulk);
+  const grp = (title, list, cls='', extra='', opt) => list.length
+    ? `<section class="group ${cls}"><div class="gh"><h2>${esc(title)}</h2><span class="n">${list.length}</span>${extra}</div>${list.map(a=>rowHTML(a, opt)).join('')}</section>` : '';
+  let html;
+  if (S.group==='project'){
+    // Prosjekter med noen som trenger deg først; inni hvert prosjekt også de først.
+    const needs = a => ['need','error'].includes(view(a)) ? 1 : 0;
+    const byProj = new Map();
+    for (const a of [...g.need, ...g.working, ...g.done]){
+      const k = a.project || 'Uten prosjekt';
+      byProj.set(k, [...(byProj.get(k) || []), a]);
+    }
+    const groups = [...byProj].map(([k, list]) => ({ k, list: list.sort((x,y) => needs(y)-needs(x) || order(x,y)), need: list.some(needs), last: Math.max(...list.map(a => t(a.updated))) }));
+    groups.sort((x,y) => y.need-x.need || (S.sort==='name' ? x.k.localeCompare(y.k, 'no') : y.last-x.last));
+    html = groups.map(x => grp(x.k, x.list, x.need ? 'attn' : '', '', {proj:false})).join('');
+  } else {
+    const bulk = g.done.length > 1 ? `<button class="bulk" data-act="archive-done">Arkiver alle</button>` : '';
+    html = grp('Trenger deg', g.need, 'attn') + grp('Jobber', g.working) + grp('Ferdig', g.done, '', bulk);
+  }
   S.old = g.old;
   const ab = $('#arch-btn');
   ab.hidden = !g.old.length;
@@ -355,7 +383,10 @@ function render(){
   $('#list').innerHTML = html;
   if (inList) (fid ? $(`#list .row[data-id="${CSS.escape(fid)}"] ${fsel}`) : $(`#list ${fsel}`))?.focus();
   const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
-  const menu = '<div class="sep"></div>' + (notifSupported()
+  const seg = (k, name, opts) => `<h3 id="lbl-${k}">${name}</h3><div class="seg" role="radiogroup" aria-labelledby="lbl-${k}">${opts.map(([v,l]) => `<button role="radio" aria-checked="${S[k]===v}" data-act="pref" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const menu = seg('group', 'Grupper etter', [['status','Status'],['project','Prosjekt']])
+    + seg('sort', 'Sorter etter', [['recent','Siste aktivitet'],['name','Navn']])
+    + '<div class="sep"></div>' + (notifSupported()
       ? `<button class="mi" data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? `<button class="mi" data-act="testpush">Send testvarsel</button>` : ''}<div class="sep"></div>`
       : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p><div class="sep"></div>` : '')
     + (S.update?.canUpdate ? `<button class="mi" data-act="check">Se etter oppdatering</button>` : '')
@@ -423,7 +454,7 @@ function renderSheet(){
   const fa = sheet.contains(document.activeElement) && document.activeElement.dataset.act;
   sheet.innerHTML = `
     <div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
-    <h2 class="sh-name" id="sh-name" tabindex="-1">${esc(a.name)}</h2>
+    ${a.title && a.project?`<p class="sh-proj">${esc(a.project)}</p>`:''}<h2 class="sh-name" id="sh-name" tabindex="-1">${esc(label(a))}</h2>
     <div class="sh-status">${mark(v, v==='working')}<span title="${clock(failed ? failed.updated : (a.statusSince||a.updated))}">${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${ago(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
     ${a.task?`<p class="sh-task">${esc(a.task)}</p>`:''}
 
@@ -487,7 +518,7 @@ async function setArchived(ids, on, quiet){
   const r = await post('/api/archive', {ids, archived:on});
   if (!r.ok) return toast(r.error || 'Kunne ikke arkivere');
   if (quiet) return;
-  const what = ids.length===1 ? (S.agents.get(ids[0])?.name || 'Agenten') : `${ids.length} agenter`;
+  const what = ids.length===1 ? (S.agents.get(ids[0]) ? label(S.agents.get(ids[0])) : 'Agenten') : `${ids.length} agenter`;
   toast(on ? `${what} er arkivert` : `${what} er hentet fram`, () => setArchived(ids, !on, true));
 }
 
@@ -539,7 +570,7 @@ function maybeNotify(prev, a){
   const pv = view(prev), v = view(a);
   if (pv===v || !['need','error','done'].includes(v)) return;
   if (!document.hidden && document.hasFocus()) return;
-  const title = `${a.name}: ${STATUS[v].label.toLowerCase()}`;
+  const title = `${label(a)}: ${STATUS[v].label.toLowerCase()}`;
   const opts = { body: line(a, v), tag: a.id, data:{id:a.id}, icon:'/icons/icon-192.png', badge:'/icons/icon-192.png' };
   if (SWREG) return SWREG.showNotification(title, opts).catch(()=>{});
   try { const n = new Notification(title, opts); n.onclick = () => { focus(); openSheet(a.id); }; } catch {}
@@ -599,6 +630,7 @@ document.addEventListener('click', async e => {
     const a = S.agents.get(S.open), k = act.dataset.act;
     if (k==='close') closeSheet();
     if (k==='archive-open') openSheet('archive');
+    if (k==='pref'){ S[act.dataset.k] = act.dataset.v; try { localStorage.setItem('ab_'+act.dataset.k, act.dataset.v); } catch {} render(); $(`#menu [data-k="${act.dataset.k}"][aria-checked=true]`)?.focus(); }
     if (k==='notif') toggleNotif();
     if (k==='testpush') testPush();
     if (k==='update') runUpdate();

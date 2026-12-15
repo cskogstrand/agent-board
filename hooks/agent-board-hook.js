@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { append, rememberSession, forgetSession, projectName, oneLine } = require('../lib/common');
+const { append, rememberSession, forgetSession, projectName, oneLine, readTranscript } = require('../lib/common');
 
 let buf = '';
 setTimeout(() => process.exit(0), 3000).unref();
@@ -72,28 +72,6 @@ function editedFile(h) {
   return undefined;
 }
 
-// Henter siste tekstsvar fra Claude i transkriptet (leser bare slutten av filen).
-function lastAssistantText(p) {
-  try {
-    const st = fs.statSync(p);
-    const len = Math.min(st.size, 512 * 1024);
-    const fd = fs.openSync(p, 'r');
-    const b = Buffer.alloc(len);
-    fs.readSync(fd, b, 0, len, st.size - len);
-    fs.closeSync(fd);
-    const lines = b.toString('utf8').split('\n');
-    for (let k = lines.length - 1; k >= 0; k--) {
-      let o;
-      try { o = JSON.parse(lines[k]); } catch { continue; }
-      if (o.type !== 'assistant' || !o.message) continue;
-      const c = o.message.content;
-      const txt = Array.isArray(c) ? c.filter((x) => x.type === 'text').map((x) => x.text).join('\n') : typeof c === 'string' ? c : '';
-      if (txt.trim()) return txt.trim().slice(0, 1500);
-    }
-  } catch {}
-  return undefined;
-}
-
 function handle(h) {
   const sid = h.session_id;
   if (!sid) return;
@@ -104,6 +82,9 @@ function handle(h) {
     project: projectName(h.cwd),
     transcript_path: h.transcript_path,
   };
+  // Samtalenavnet (/rename eller appens tittel) ligger i transkriptet; les det bare ved sjeldne hendelser.
+  const tr = ['SessionStart', 'UserPromptSubmit', 'Stop'].includes(h.hook_event_name) ? readTranscript(h.transcript_path) : {};
+  if (tr.title) base.title = oneLine(tr.title, 120);
   const sub = h.agent_type ? '[' + h.agent_type + '] ' : '';
   let ev = null;
 
@@ -143,7 +124,7 @@ function handle(h) {
       break;
     }
     case 'Stop':
-      ev = { status: 'done', step: 'Ferdig – venter på neste instruks', last_message: lastAssistantText(h.transcript_path) };
+      ev = { status: 'done', step: 'Ferdig – venter på neste instruks', last_message: tr.text };
       break;
     case 'SubagentStop':
       ev = { kind: 'note', step: 'Subagent ferdig' + (h.agent_type ? ': ' + h.agent_type : '') };

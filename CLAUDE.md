@@ -6,7 +6,7 @@ Statusboard for Claude Code-agenter, script og CI. Node 18+, ingen avhengigheter
 - `server.js`: HTTP/SSE-server, arkiv, push-utløser, oppdatering og omstart.
 - `public/index.html`: hele nettsiden (CSS + JS i én fil). `public/sw.js`: service worker (PWA, push).
 - `lib/push.js`: Web Push (VAPID + aes128gcm) med Nodes crypto. `lib/update.js`: versjon og `git pull`.
-- `hooks/agent-board-hook.js`: Claude Code-hook som skriver hendelser. `bin/agent-status.js`: CLI for script/CI.
+- `hooks/agent-board-hook.js`: Claude Code-hook som skriver hendelser. Samtalenavnet (`title`) leses fra `custom-title` i transkriptet (`readTranscript` i `lib/common.js`). `bin/agent-status.js`: CLI for script/CI.
 
 ## Regler
 - Bump `version` i `package.json` (semver) i samme commit som en endring brukerne merker. Appen sammenligner den med `origin/main` og tilbyr oppdatering; uten bump ser ingen endringen.

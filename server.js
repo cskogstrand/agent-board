@@ -80,7 +80,7 @@ function apply(fileId, ev, live) {
   if (!a) agents.set(id, (a = newAgent(id, ev)));
   a.file = fileId;
   a.updated = ev.ts;
-  for (const k of ['source', 'name', 'project', 'cwd', 'parent', 'url', 'transcript_path', 'session_id']) if (ev[k]) a[k] = ev[k];
+  for (const k of ['source', 'name', 'title', 'project', 'cwd', 'parent', 'url', 'transcript_path', 'session_id']) if (ev[k]) a[k] = ev[k];
   if (a.source === 'claude-code' && ev.project) a.name = ev.project;
   if (ev.task && ev.task !== a.task) {
     a.task = ev.task; a.taskStarted = ev.ts; a.files = []; a.lastMessage = undefined;
