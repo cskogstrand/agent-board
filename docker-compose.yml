@@ -1,0 +1,15 @@
+services:
+  agent-board:
+    build: .
+    image: agent-board
+    restart: unless-stopped
+    # Bare localhost: legg en omvendt proxy med HTTPS foran (se README).
+    ports:
+      - "127.0.0.1:${PORT:-4777}:4777"
+    environment:
+      AGENT_BOARD_INGEST_TOKEN: ${AGENT_BOARD_INGEST_TOKEN:?Lag en med «openssl rand -hex 32» og legg den i .env}
+    volumes:
+      - data:/data
+
+volumes:
+  data:

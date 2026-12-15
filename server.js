@@ -32,19 +32,23 @@ if (args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
   agent-board --tailscale | --lan | --open`);
   return;
 }
+// Servermodus (Docker): alt som virker på maskinen boardet kjører på, er av, og alle må ha nøkkel.
+const SERVER = process.env.AGENT_BOARD_MODE === 'server';
 if (SUB.includes(args[0])) {
+  if (SERVER) { console.error(`«${args[0]}» er ikke tilgjengelig i servermodus.`); process.exit(1); }
   require('./lib/ctl')[args[0]]().catch((e) => { console.error(e); process.exit(1); });
   return;
 }
-const TS = args.includes('--tailscale');
-const LAN = args.includes('--lan') || TS;
+const TS = !SERVER && args.includes('--tailscale');
+const LAN = SERVER || args.includes('--lan') || TS;
+const CAN_RESUME = !SERVER && process.platform === 'darwin';
 const PORT = Number(process.env.PORT) || 4777;
 const MAX_EVENTS = 80; // per agent
 const FEED_MAX = 400;
 
 ensureDir();
 const push = require('./lib/push').create(DIR);
-const updater = require('./lib/update').create();
+const updater = require('./lib/update').create(undefined, undefined, !SERVER);
 
 // Tilgangsnøkkel for tilgang utenfra (mobil). Lagres så lenken på mobilen fortsetter å virke.
 const TOKEN_FILE = path.join(DIR, '.token');
@@ -227,6 +231,7 @@ setInterval(() => { for (const c of clients) c.write('data: {"type":"ping"}\n\n'
 
 // ---------- tilgang ----------
 function isLocal(req) {
+  if (SERVER) return false; // en omvendt proxy på samme maskin ser også lokal ut
   const ra = req.socket.remoteAddress || '';
   // Trafikk via en proxy (f.eks. tailscale serve) kommer fra 127.0.0.1, men er ikke lokal.
   const proxied = req.headers['x-forwarded-for'] || req.headers['tailscale-user-login'] || req.headers['forwarded'];
@@ -274,7 +279,7 @@ function ingest(req, res) {
 // ---------- fortsett økt i Terminal på Macen ----------
 function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 function resume(a, cb) {
-  if (process.platform !== 'darwin') return cb(new Error('Kun støttet på macOS'));
+  if (!CAN_RESUME) return cb(new Error('Virker bare når boardet kjører på Macen din'));
   if (!a || a.source !== 'claude-code' || !/^[A-Za-z0-9-]{8,64}$/.test(a.session_id || '')) return cb(new Error('Ukjent økt'));
   if (!a.cwd || !fs.existsSync(a.cwd)) return cb(new Error('Mappen finnes ikke lenger'));
   const f = path.join(os.tmpdir(), `agent-board-resume-${a.session_id}.command`);
@@ -325,7 +330,7 @@ const LOGIN_PAGE = `<!DOCTYPE html><html lang="no"><head><meta charset="utf-8"><
 form{max-width:340px;width:100%}img{width:64px;border-radius:14px}input,button{width:100%;box-sizing:border-box;font:inherit;padding:12px;border-radius:10px;border:1px solid #2a2f3a;background:#171a21;color:inherit;margin-top:10px}
 button{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:600}p{color:#8b92a3;font-size:14px}</style></head>
 <body><form method="get" action="/"><img src="/icons/icon-192.png" alt=""><h2>Agent Board</h2>
-<p>Lim inn tilgangsnøkkelen som <code>agent-board</code> skrev ut (eller som ligger i <code>~/agent-status/.token</code>).</p>
+<p>Lim inn tilgangsnøkkelen som <code>agent-board</code> skrev ut (eller som ligger i <code>.token</code> i statusmappen).</p>
 <input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tilgangsnøkkel" required><button>Logg inn</button></form></body></html>`;
 // POST med JSON fra samme opphav (hindrer at andre nettsider kan trigge handlinger).
 function postJson(req, res, fn) {
@@ -381,7 +386,7 @@ function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 2000\n\n');
-    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, update: updater.state(), dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, update: updater.state(), dir: DIR, canResume: CAN_RESUME }) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
@@ -474,6 +479,12 @@ function restart() {
 }
 function ready() {
   console.log(`Agent Board følger ${DIR}`);
+  if (SERVER) {
+    // Nøkkelen skrives ikke ut: containerlogger havner gjerne i et loggsystem.
+    console.log(`  Servermodus på port ${PORT}. Nøkkelen til nettsiden ligger i ${TOKEN_FILE}`);
+    if (!INGEST_TOKEN) console.warn('  AGENT_BOARD_INGEST_TOKEN er ikke satt: serveren tar ikke imot hendelser.');
+    return;
+  }
   console.log(`  Denne Macen:  http://localhost:${PORT}`);
   if (LAN) {
     for (const ip of ipv4.filter((ip) => !TS || isTs(ip))) console.log(`  ${isTs(ip) ? 'Tailscale:  ' : 'Hjemmenett: '}  http://${ip}:${PORT}/?token=${TOKEN}`);
@@ -481,3 +492,5 @@ function ready() {
   }
   if (args.includes('--open')) execFile('open', [`http://localhost:${PORT}`], () => {});
 }
+// Som PID 1 i en container stopper ikke Node på SIGTERM av seg selv.
+if (SERVER) for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0));

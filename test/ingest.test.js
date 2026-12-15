@@ -78,3 +78,27 @@ test('ødelagte forespørsler feller ikke serveren', async (t) => {
   assert.match(await raw(`GET /?token=${encodeURIComponent('æ'.repeat(24))} HTTP/1.1\r\nHost: x`), /^HTTP\/1.1 401/);
   assert.ok((await s.state()).agents);
 });
+
+test('servermodus: nøkkel også fra localhost, og ingen handlinger på maskinen', async (t) => {
+  const s = await start(t, { AGENT_BOARD_MODE: 'server' });
+  assert.strictEqual((await fetch(s.base + '/api/state')).status, 401);
+  const h = { 'x-token': fs.readFileSync(path.join(s.dir, '.token'), 'utf8') };
+  assert.ok((await s.state(h)).agents);
+  const call = (p, body) => fetch(s.base + p, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+
+  await s.post({ session_id: '12345678-abcd', source: 'claude-code', cwd: s.dir });
+  await until(async () => (await s.state(h)).agents.length);
+  const r = await call('/api/resume', { id: '12345678-abcd' });
+  assert.deepStrictEqual([r.status, (await r.json()).error], [400, 'Virker bare når boardet kjører på Macen din']);
+  assert.strictEqual((await call('/api/update')).status, 409);
+
+  const reader = (await fetch(s.base + '/events', { headers: h })).body.getReader();
+  let txt = '';
+  while (!/data: .*\n\n/.test(txt)) txt += Buffer.from((await reader.read()).value).toString();
+  await reader.cancel();
+  const snap = JSON.parse(/data: (.*)\n\n/.exec(txt)[1]);
+  assert.deepStrictEqual([snap.canResume, snap.update.canUpdate], [false, false]);
+
+  s.srv.kill('SIGTERM');
+  assert.deepStrictEqual(await new Promise((r2) => s.srv.on('exit', (...a) => r2(a))), [0, null]);
+});
