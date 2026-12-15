@@ -20,3 +20,19 @@ test('henter siste samtalenavn og siste tekstsvar fra transkriptet', () => {
   assert.deepStrictEqual(readTranscript(f), { title: 'Nytt navn', text: 'Siste svar' });
   assert.deepStrictEqual(readTranscript(path.join(os.tmpdir(), 'finnes-ikke.jsonl')), {});
 });
+
+test('henter spørsmål fra wrap_up i siste tur, ikke fra tidligere turer', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ab-tr-')), 't.jsonl');
+  const l = (o) => JSON.stringify(o);
+  const wrap = (ask) => l({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__ccd_turn__wrap_up', input: { recap: 'r', ask } }] } });
+  const lines = [
+    wrap('Gammelt spørsmål?'),
+    l({ type: 'user', message: { content: 'Ny oppgave' } }),
+    l({ type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } }),
+  ];
+  fs.writeFileSync(f, lines.join('\n'));
+  assert.strictEqual(readTranscript(f).ask, undefined);
+  fs.writeFileSync(f, [...lines, wrap('Hvilket scope?'), l({ type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } }),
+    l({ type: 'assistant', message: { content: [{ type: 'text', text: 'Svar' }] } })].join('\n'));
+  assert.deepStrictEqual(readTranscript(f), { ask: 'Hvilket scope?', text: 'Svar' });
+});

@@ -124,7 +124,10 @@ function handle(h) {
       break;
     }
     case 'Stop':
-      ev = { status: 'done', step: 'Ferdig – venter på neste instruks', last_message: tr.text };
+      // Desktop-appen stiller spørsmål i wrap_up-boksen, ikke med AskUserQuestion.
+      ev = tr.ask
+        ? { status: 'waiting', step: 'Spør deg: ' + oneLine(tr.ask, 120), last_message: tr.text }
+        : { status: 'done', step: 'Ferdig – venter på neste instruks', last_message: tr.text };
       break;
     case 'SubagentStop':
       ev = { kind: 'note', step: 'Subagent ferdig' + (h.agent_type ? ': ' + h.agent_type : '') };
