@@ -34,6 +34,7 @@
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;accent-color:var(--working)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
 ::selection{background:color-mix(in srgb,var(--working) 28%,transparent)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);-webkit-font-smoothing:antialiased;
   scrollbar-color:var(--line) transparent;
@@ -94,6 +95,9 @@ h1{text-wrap:balance}
   .group.attn .row:hover{background:color-mix(in srgb,var(--need) 8%,var(--surface))}
 }
 .row:active{background:var(--surface)}
+.rm,.btn,.pill,.ib{transition:transform .14s var(--ease),background .15s,opacity .15s}
+.rm:active{transform:scale(.985)}
+.btn:active,.pill:active,.ib:active{transform:scale(.96)}
 
 .row{display:grid;grid-template-columns:1fr 46px;align-items:center;margin:0 -12px;border-radius:12px;transition:background .15s}
 .row.changed{animation:changed 1.6s ease-out}
@@ -225,7 +229,7 @@ details.extra summary:hover{color:var(--ink)}
 :root{--animate-duration:1s}
 .animate__animated{animation-duration:var(--animate-duration);animation-fill-mode:both}
 @keyframes headShake{0%{transform:translateX(0)}6.5%{transform:translateX(-6px) rotateY(-9deg)}18.5%{transform:translateX(5px) rotateY(7deg)}31.5%{transform:translateX(-3px) rotateY(-5deg)}43.5%{transform:translateX(2px) rotateY(3deg)}50%{transform:translateX(0)}}
-.animate__headShake{animation-timing-function:ease-in-out;animation-name:headShake}
+.animate__headShake{animation-timing-function:ease-in-out;animation-name:headShake;animation-duration:.8s}
 @keyframes bounceIn{0%,20%,40%,60%,80%,to{animation-timing-function:cubic-bezier(.215,.61,.355,1)}0%{opacity:0;transform:scale3d(.3,.3,.3)}20%{transform:scale3d(1.1,1.1,1.1)}40%{transform:scale3d(.9,.9,.9)}60%{opacity:1;transform:scale3d(1.03,1.03,1.03)}80%{transform:scale3d(.97,.97,.97)}to{opacity:1;transform:scaleX(1)}}
 .animate__bounceIn{animation-duration:calc(var(--animate-duration)*.75);animation-name:bounceIn}
 
@@ -630,7 +634,14 @@ matchMedia('(min-width:1200px)').addEventListener('change', () => { $('#sheet').
 // Arket får en historikk-oppføring, så tilbake-gesten på mobil lukker det.
 function openSheet(id){
   if (id!=='archive' && !S.agents.has(id)) return;
-  const was = S.open; S.open = id; renderSheet();
+  const was = S.open, ids = [...document.querySelectorAll('#list .row')].map(r => r.dataset.id);
+  S.open = id; renderSheet();
+  // Bytter du agent med arket åpent, kommer innholdet fra den retningen du blar (nedover = nedenfra).
+  if (was && was!==id && id!=='archive'){
+    const dir = Math.sign(ids.indexOf(id) - ids.indexOf(was)) || 1;
+    $('#sheet').scrollTop = 0;
+    for (const el of $('#sheet').children) el.animate(still() ? [{opacity:.4},{opacity:1}] : [{opacity:0, transform:`translateY(${12*dir}px)`},{opacity:1, transform:'none'}], {duration:220, easing:EASE});
+  }
   document.querySelectorAll('#list .row').forEach(r => r.classList.toggle('sel', r.dataset.id===id));
   if (!was) history.pushState({sheet:1}, '');
   $('#sh-name')?.focus();
@@ -788,7 +799,8 @@ document.addEventListener('click', async e => {
     if (k==='update') runUpdate();
     if (k==='check') checkUpdate();
     if (k==='reload') location.reload();
-    if (k==='theme') applyTheme(act.dataset.theme);
+    // Temabytte toner over i stedet for å blinke (sjelden handling, så den får en myk overgang).
+    if (k==='theme'){ const th = act.dataset.theme; document.startViewTransition && !still() ? document.startViewTransition(() => applyTheme(th)) : applyTheme(th); }
     if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet();
       // Raden glir ut til høyre før den forsvinner, så du ser hvor den ble av.
       const row = k==='archive' && act.closest('#list .row');
