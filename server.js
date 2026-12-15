@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const { DIR, ensureDir, oneLine, systemPrompt, threadRoot } = require('./lib/common');
+const { DIR, ensureDir, oneLine, systemPrompt, threadRoot, subagentDesc } = require('./lib/common');
 
 const args = process.argv.slice(2);
 
@@ -132,7 +132,8 @@ function subagent(a, ev) {
   }
   let s = a.subagents.find((x) => x.id === ev.sub.id);
   if (!s) {
-    s = { id: ev.sub.id, type: ev.sub.type, desc: '', started: ev.ts };
+    // Eldre hendelser har ikke sub.desc: les den fra Claude Codes egen meta-fil for subagenten.
+    s = { id: ev.sub.id, type: ev.sub.type, desc: subagentDesc(a.transcript_path, ev.sub.id), started: ev.ts };
     a.subagents.push(s);
     if (a.subagents.length > 12) a.subagents.shift();
   }
