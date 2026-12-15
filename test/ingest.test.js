@@ -14,7 +14,8 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ab-ing-'));
 
 async function start(t, env = {}) {
   const dir = tmp();
-  const port = 5000 + Math.floor(Math.random() * 900);
+  // Ledig port fra systemet: en tilfeldig kan være opptatt (AirPlay på macOS svarer 403 på 5000).
+  const port = await new Promise((r) => { const n = net.createServer().listen(0, () => { const p = n.address().port; n.close(() => r(p)); }); });
   const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, HOME: dir, AGENT_STATUS_DIR: dir, PORT: String(port), AGENT_BOARD_INGEST_TOKEN: KEY, AGENT_BOARD_MODE: '', ...env }, stdio: 'ignore' });
   t.after(() => srv.kill());
   const base = `http://localhost:${port}`;
