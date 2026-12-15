@@ -30,7 +30,7 @@ test('hooken skriver sub.desc ved SubagentStart', () => {
   const out = path.join(dir, 'status');
   execFileSync(process.execPath, [path.join(__dirname, '..', 'hooks', 'agent-board-hook.js')], {
     input: JSON.stringify({ hook_event_name: 'SubagentStart', session_id: 'sess', cwd: dir, transcript_path: tp, agent_id: 'a1', agent_type: 'Explore' }),
-    env: { ...process.env, AGENT_STATUS_DIR: out, AGENT_BOARD_APP_SESSIONS: path.join(dir, 'none') },
+    env: { ...process.env, AGENT_STATUS_DIR: out, AGENT_BOARD_URL: '', AGENT_BOARD_APP_SESSIONS: path.join(dir, 'none') },
   });
   const ev = JSON.parse(fs.readFileSync(path.join(out, 'sess.jsonl'), 'utf8').trim());
   assert.deepStrictEqual(ev.sub, { id: 'a1', type: 'Explore', desc: 'Finn hook-feltene' });

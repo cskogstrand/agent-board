@@ -4,15 +4,15 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt, subagentDesc, gitStatus } = require('../lib/common');
+const { send, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt, subagentDesc, gitStatus } = require('../lib/common');
 
 let buf = '';
-setTimeout(() => process.exit(0), 3000).unref();
+setTimeout(() => process.exit(0), 4500).unref(); // under de 5 s Claude Code gir hooken; rommer git-status + sending
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => (buf += d));
-process.stdin.on('end', () => {
+process.stdin.on('end', async () => {
   try {
-    handle(JSON.parse(buf));
+    await handle(JSON.parse(buf));
   } catch {}
   process.exit(0);
 });
@@ -72,7 +72,7 @@ function editedFile(h) {
   return undefined;
 }
 
-function handle(h) {
+async function handle(h) {
   const sid = h.session_id;
   if (!sid) return;
   const base = {
@@ -152,5 +152,5 @@ function handle(h) {
   }
   // Git-status etter hver tur (ikke for subagenter: samme mappe, og Stop for dem heter SubagentStop).
   if (ev && ['Stop', 'SessionEnd'].includes(h.hook_event_name)) ev.git = gitStatus(h.cwd);
-  if (ev) append(sid, Object.assign(base, ev));
+  if (ev) await send(sid, Object.assign(base, ev));
 }

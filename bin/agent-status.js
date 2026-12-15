@@ -9,7 +9,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { DIR, append, findSession, safeId, projectName, oneLine } = require('../lib/common');
+const { DIR, REMOTE, send, findSession, safeId, projectName, oneLine } = require('../lib/common');
 
 const STATUSES = ['working', 'waiting', 'blocked', 'done', 'error', 'idle'];
 const USAGE = `Bruk:
@@ -40,7 +40,7 @@ if (!mode || o.help) { console.log(USAGE); process.exit(mode ? 0 : 1); }
 const cwd = process.cwd();
 // Foreldre-agent: eksplisitt, ellers Claude Code-økten (hvis den er kjent for boardet), ellers siste aktive økt i mappen.
 const envSid = process.env.CLAUDE_CODE_SESSION_ID;
-const knownEnv = envSid && fs.existsSync(path.join(DIR, safeId(envSid) + '.jsonl')) ? envSid : null;
+const knownEnv = envSid && (REMOTE || fs.existsSync(path.join(DIR, safeId(envSid) + '.jsonl'))) ? envSid : null;
 const parent = o.parent || process.env.AGENT_STATUS_PARENT || knownEnv || findSession(cwd) || undefined;
 const source = o.source === 'ci' ? 'ci' : 'script';
 
@@ -48,9 +48,12 @@ function idFor(name) {
   return o.id || `${source}-${safeId(name)}-${(parent || 'solo').slice(0, 8)}`;
 }
 
+// Én om gangen, så «ferdig» aldri kommer fram før «kjører».
+let sending = Promise.resolve();
 function emit(name, fields) {
   const id = idFor(name);
-  append(id, Object.assign({ source, agent_id: id, name, parent, cwd, project: projectName(cwd), url: o.url }, fields));
+  const ev = Object.assign({ ts: new Date().toISOString(), source, agent_id: id, name, parent, cwd, project: projectName(cwd), url: o.url }, fields);
+  return (sending = sending.then(() => send(id, ev)));
 }
 
 if (mode === 'run') {
@@ -67,11 +70,14 @@ if (mode === 'run') {
   const child = spawn(cmd[0], cmd.slice(1), { stdio: ['inherit', 'pipe', 'pipe'] });
   child.stdout.on('data', (d) => { process.stdout.write(d); keep(d); });
   child.stderr.on('data', (d) => { process.stderr.write(d); keep(d); });
-  const fin = (code, err) => {
+  let ended = false;
+  const fin = async (code, err) => {
+    if (ended) return; // både error og close kan komme
+    ended = true;
     const s = Math.round((Date.now() - t0) / 1000);
     const dur = s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
     if (err) tail.push(String(err.message || err));
-    emit(name, {
+    await emit(name, {
       status: code === 0 ? 'done' : 'error',
       step: code === 0 ? `OK på ${dur}` : `Feilet (kode ${code}) etter ${dur}`,
       detail: tail.join('\n').slice(-4000),
