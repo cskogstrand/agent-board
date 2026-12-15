@@ -10,7 +10,7 @@ const os = require('os');
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 const HOOK = path.join(__dirname, 'hooks', 'agent-board-hook.js');
 const CMD = `node ${JSON.stringify(HOOK)}`;
-const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'SubagentStop', 'PreCompact', 'SessionEnd'];
+const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionEnd'];
 const WITH_MATCHER = new Set(['PreToolUse', 'PostToolUse', 'PermissionRequest']);
 const remove = process.argv.includes('--remove');
 

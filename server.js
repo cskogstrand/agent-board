@@ -67,7 +67,7 @@ function newAgent(id, ev) {
     id, source: ev.source || 'script', name: ev.name || ev.project || id, project: ev.project,
     status: 'idle', statusSince: ev.ts, started: ev.ts, updated: ev.ts,
     task: '', taskStarted: null, tasks: [], step: '', detail: '', todos: [], files: [],
-    events: [], errors: 0,
+    events: [], errors: 0, subagents: [], pendingDesc: [],
   };
 }
 
@@ -80,8 +80,10 @@ function apply(fileId, ev, live) {
   if (!a) agents.set(id, (a = newAgent(id, ev)));
   a.file = fileId;
   a.updated = ev.ts;
-  for (const k of ['source', 'name', 'title', 'project', 'cwd', 'parent', 'url', 'transcript_path', 'session_id']) if (ev[k]) a[k] = ev[k];
-  if (a.source === 'claude-code' && ev.project) a.name = ev.project;
+  // Prosjektet settes av første hendelse: en økt som cd-er rundt skal ikke bytte gruppe.
+  for (const k of ['source', 'name', 'title', 'cwd', 'parent', 'url', 'transcript_path', 'session_id']) if (ev[k]) a[k] = ev[k];
+  if (a.source === 'claude-code' && a.project) a.name = a.project;
+  subagent(a, ev);
   if (ev.task && ev.task !== a.task) {
     a.task = ev.task; a.taskStarted = ev.ts; a.files = []; a.lastMessage = undefined;
     a.tasks.unshift({ text: ev.task, ts: ev.ts }); a.tasks.length = Math.min(a.tasks.length, 6);
@@ -113,6 +115,25 @@ function apply(fileId, ev, live) {
   }
 }
 
+// Subagenter lever inne i økta de tilhører. Beskrivelsen fra Agent-kallet knyttes til neste nye subagent.
+// shortcut: parallelle Agent-kall kobles i rekkefølge, kan bytte beskrivelser hvis de starter i annen rekkefølge; bruk agent_id fra PostToolUse om Claude Code gir den.
+function subagent(a, ev) {
+  if (!ev.sub && (ev.tool === 'Agent' || ev.tool === 'Task')) { a.pendingDesc.push((ev.step || '').replace(/^Subagent: /, '')); a.pendingDesc.splice(0, a.pendingDesc.length - 8); }
+  if (!ev.sub) {
+    if (['done', 'idle', 'ended'].includes(ev.status)) for (const s of a.subagents) if (s.status === 'working') s.status = 'done';
+    return;
+  }
+  let s = a.subagents.find((x) => x.id === ev.sub.id);
+  if (!s) {
+    s = { id: ev.sub.id, type: ev.sub.type, desc: a.pendingDesc.shift() || '', started: ev.ts };
+    a.subagents.push(s);
+    if (a.subagents.length > 12) a.subagents.shift();
+  }
+  s.updated = ev.ts;
+  s.status = ev.sub_done ? 'done' : 'working';
+  if (ev.kind === 'tool' && ev.step) s.step = ev.step.replace(/^\[[^\]]*\] /, '');
+}
+
 // ---------- push-varsler (virker også når appen på mobilen er lukket) ----------
 function humanize(step) {
   const m = /needs your permission to use (\S+)/i.exec(step || '');
@@ -124,7 +145,7 @@ function notify(a) {
   if (!push.count()) return;
   const parent = a.parent && [...agents.values()].find((p) => p !== a && (p.id === a.parent || p.session_id === a.parent));
   let who = a, what, body;
-  if (parent) {
+  if (parent && a.source !== 'claude-code') { // undersesjoner varsles som vanlige økter
     if (a.status !== 'error') return; // script/CI som lykkes, varsles ikke
     who = parent; what = `${a.name} feilet`; body = a.step || 'Se utdata';
   } else if (a.status === 'waiting' || a.status === 'blocked') { what = 'trenger deg'; body = humanize(a.step) || 'Venter på deg'; }

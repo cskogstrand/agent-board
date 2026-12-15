@@ -1,6 +1,6 @@
 // Service worker: gjør appen installerbar og viser et skall selv om Macen er utilgjengelig.
 // Live-data (/events, /api) går alltid rett til serveren og lagres aldri.
-const CACHE = 'agent-board-v6';
+const CACHE = 'agent-board-v7';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/fonts/schibsted-grotesk-latin-wght-normal.woff2', '/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', (e) => {

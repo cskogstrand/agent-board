@@ -47,6 +47,12 @@ Uten HTTPS (`agent-board --tailscale`, som gir `http://100.x.x.x:4777`) kan du f
 
 Ferdige agenter kan arkiveres med arkivknappen på raden, i detaljvisningen, eller med «Arkiver alle» på Ferdig-gruppen. Agenter der noe feilet arkiveres bare fra detaljvisningen, så de ikke forsvinner ved et feiltrykk. «Hent fram» i arkivet viser en agent i lista igjen, også avsluttede økter. Arkivet lagres i `~/agent-status/.archived.json`, så det er likt på Macen og mobilen. En arkivert agent dukker opp igjen av seg selv når den får en ny hendelse.
 
+**Undersesjoner:** økter som Claude-appen starter fra en annen økt («New session»), vises under økta som startet dem, med en strek til venstre. Tråden havner i gruppen til den mest presserende økta i den, så en undersesjon som trenger deg løfter hele tråden opp. Koblingen leses fra Claude-appens egne øktfiler (`~/Library/Application Support/Claude/claude-code-sessions`). Arkiverer du forelderen, følger ferdige undersesjoner med.
+
+**Subagenter** som jobber står på en egen linje i raden («2 subagenter: …»). Detaljvisningen lister alle, med hva hver gjør nå.
+
+**Prosjekt** er git-repoet økta startet i. En worktree hører til hovedrepoet, og en økt som `cd`-er videre bytter ikke gruppe.
+
 Med tastaturet: `j`/`k` flytter mellom radene, `Enter` åpner, `a` arkiverer eller henter fram, `Esc` lukker.
 
 Temaknappene øverst til høyre velger mellom system, lys og mørk. Valget huskes per enhet.

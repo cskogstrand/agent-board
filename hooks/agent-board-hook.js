@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { append, rememberSession, forgetSession, projectName, oneLine, readTranscript } = require('../lib/common');
+const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript } = require('../lib/common');
 
 let buf = '';
 setTimeout(() => process.exit(0), 3000).unref();
@@ -85,7 +85,10 @@ function handle(h) {
   // Samtalenavnet (/rename eller appens tittel) ligger i transkriptet; les det bare ved sjeldne hendelser.
   const tr = ['SessionStart', 'UserPromptSubmit', 'Stop'].includes(h.hook_event_name) ? readTranscript(h.transcript_path) : {};
   if (tr.title) base.title = oneLine(tr.title, 120);
+  if (['SessionStart', 'UserPromptSubmit'].includes(h.hook_event_name)) base.parent = appParent(sid);
   const sub = h.agent_type ? '[' + h.agent_type + '] ' : '';
+  // Hendelser fra en subagent kommer med forelderens session_id, pluss agent_id/agent_type.
+  if (h.agent_id || h.agent_type) base.sub = { id: String(h.agent_id || h.agent_type), type: h.agent_type || 'subagent' };
   let ev = null;
 
   switch (h.hook_event_name) {
@@ -129,8 +132,11 @@ function handle(h) {
         ? { status: 'waiting', step: 'Spør deg: ' + oneLine(tr.ask, 120), last_message: tr.text }
         : { status: 'done', step: 'Ferdig – venter på neste instruks', last_message: tr.text };
       break;
+    case 'SubagentStart':
+      ev = { kind: 'note', step: 'Subagent startet' + (h.agent_type ? ': ' + h.agent_type : '') };
+      break;
     case 'SubagentStop':
-      ev = { kind: 'note', step: 'Subagent ferdig' + (h.agent_type ? ': ' + h.agent_type : '') };
+      ev = { kind: 'note', step: 'Subagent ferdig' + (h.agent_type ? ': ' + h.agent_type : ''), sub_done: true };
       break;
     case 'PreCompact':
       ev = { kind: 'note', step: 'Komprimerer kontekst' };

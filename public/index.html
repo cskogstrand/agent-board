@@ -102,6 +102,20 @@ h1,.sh-task{text-wrap:balance}
 .attn .when,.attn .gh .n{color:var(--muted)}
 @media (max-width:700px){.row{grid-template-columns:1fr auto}}
 .prog{color:var(--faint);font-variant-numeric:tabular-nums}
+/* undersesjoner henger under forelderen; streken står under forelderens statusmerke */
+.tree{margin:0 0 2px 10px;padding-left:0;border-left:2px solid var(--line)}
+.tree .row{margin-left:0}
+.subs{grid-column:2 / 4;display:flex;align-items:center;gap:6px;color:var(--faint);font-size:14px;min-width:0;margin-top:2px}
+.subs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.subs svg.i{width:15px;height:15px;color:var(--working)}
+.sublist{list-style:none;margin:0;padding:0}
+.sublist li{display:grid;grid-template-columns:22px 1fr auto;column-gap:8px;padding:6px 0;align-items:baseline}
+.sublist .mark{grid-row:1 / span 2}
+.sublist b{font-weight:600}
+.sublist .st{grid-column:2 / 4;color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
+.sublist .done .st,.sublist .done b{color:var(--faint)}
+.from{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);min-height:44px;display:inline-flex;align-items:center}
+.from:hover{color:var(--ink)}
 .ib{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--faint);margin-right:2px}
 .ib:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
 @media (hover:hover){.row .ib{opacity:0;transition:opacity .15s}.row:hover .ib,.row:focus-within .ib{opacity:1}}
@@ -225,6 +239,7 @@ const ICON = {
   todo:'<circle cx="12" cy="12" r="7"/>',
   chev:'<path d="M9 6l6 6-6 6"/>',
   close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  bot:'<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4H8M2 14h2M20 14h2M15 13v2M9 13v2"/>',
 };
 const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
@@ -268,8 +283,20 @@ const STATUS = {
 const mark = (k, breathe) => `<span class="m ${STATUS[k].shape}${breathe?' breathe':''}" style="--c:${STATUS[k].c}"></span>`;
 
 // ---------- modell ----------
-function kids(a){ return [...S.agents.values()].filter(k => k.parent && (k.parent===a.id || k.parent===a.session_id)); }
-function hasParent(a){ return a.parent && S.agents.has(a.parent); }
+// Barn: script/CI agenten startet (kids), og Claude-økter den startet i appen (subs, undersesjoner).
+const childOf = (k, a) => k.parent && (k.parent===a.id || k.parent===a.session_id);
+const isCCkid = k => k.source==='claude-code';
+function kids(a){ return [...S.agents.values()].filter(k => !isCCkid(k) && childOf(k, a)); }
+function hasParent(a){ return !isCCkid(a) && a.parent && S.agents.has(a.parent); }
+function subs(a){ return [...S.agents.values()].filter(k => isCCkid(k) && k!==a && childOf(k, a)).sort((x,y)=>t(x.started)-t(y.started)); }
+const parentOf = a => isCCkid(a) && a.parent ? S.agents.get(a.parent) : null;
+// En undersesjon vises under forelderen så lenge forelderen er synlig; ellers står den alene.
+const nested = a => { const p = parentOf(a); return !!p && p!==a && !isHidden(p) && !isHidden(a); };
+const shown = a => subs(a).filter(k => !isHidden(k));
+const RANK = {need:0, error:1, working:2, done:3, idle:4, ended:5};
+// Gruppen en tråd havner i: den mest presserende av økta og undersesjonene.
+function gview(a){ return [a, ...shown(a)].map(x => x===a ? view(x) : gview(x)).sort((x,y)=>RANK[x]-RANK[y])[0]; }
+const running = a => (a.subagents||[]).filter(s => s.status==='working');
 function failedKid(a){
   return kids(a).filter(k => k.status==='error' && t(k.updated) >= t(a.taskStarted || a.started)).sort((x,y)=>t(y.updated)-t(x.updated))[0];
 }
@@ -315,21 +342,33 @@ function rowHTML(a, opt={}){
   const arch = isHidden(a);
   const btn = opt.kid ? '' : arch
     ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(lb)}" title="Hent fram">${icon('restore')}</button>`
-    : canArchive(v) && v!=='error' ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(lb)}" title="Arkiver">${icon('archive')}</button>` : '';
+    : canArchive(v) && v!=='error' && !shown(a).some(k => !canArchive(gview(k))) ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(lb)}" title="Arkiver">${icon('archive')}</button>` : '';
   return `<div class="row ${S.changed.has(a.id)?'changed':''}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}">
     <button class="rm" aria-label="${esc(lb)}${proj?`, ${esc(proj)}`:''}: ${STATUS[v].label}. ${esc(line(a, v))}">
       <span class="mark">${mark(v, v==='working')}</span>
       <span class="name">${esc(lb)}${proj?`<span class="proj"> · ${esc(proj)}</span>`:''}</span>
       <span class="when">${ago(a.updated)}</span>
       <span class="what">${p?`<span class="prog">${p}</span>&ensp;`:''}${esc(line(a, v))}</span>
+      ${subLine(a)}
     </button>${btn}
-  </div>`;
+  </div>${opt.kid ? '' : treeHTML(a)}`;
+}
+function subLine(a){
+  const r = running(a);
+  if (!r.length) return '';
+  const what = r.map(s => s.desc || s.type).join(', ');
+  return `<span class="subs">${icon('bot')}<span>${r.length===1 ? '1 subagent' : r.length+' subagenter'}: ${esc(what)}</span></span>`;
+}
+function treeHTML(a){
+  const ks = shown(a);
+  return ks.length ? `<div class="tree" role="group" aria-label="Undersesjoner av ${esc(label(a))}">${ks.map(k => rowHTML(k, {proj:false})).join('')}</div>` : '';
 }
 function render(){
-  const top = [...S.agents.values()].filter(a => !hasParent(a));
+  const all = [...S.agents.values()].filter(a => !hasParent(a));
+  const top = all.filter(a => !nested(a));
   const g = {need:[],working:[],done:[],old:[]};
   for (const a of top){
-    const v = view(a);
+    const v = gview(a);
     if (isHidden(a)) g.old.push(a);
     else if (v==='need'||v==='error') g.need.push(a);
     else if (v==='working') g.working.push(a);
@@ -342,7 +381,9 @@ function render(){
   g.working.sort(order); g.done.sort(order); g.old.sort(order);
 
   // Overskriften svarer på spørsmålet.
-  const n = g.need.length, w = g.working.length, d = g.done.length;
+  // Tellingen gjelder hver økt, også undersesjoner.
+  const vis = all.filter(a => !isHidden(a)), cnt = k => vis.filter(a => k.includes(view(a))).length;
+  const n = cnt(['need','error']), w = cnt(['working']), d = cnt(['done','idle']);
   let h1, sub;
   if (!top.length){ h1 = 'Ingen agenter ennå.'; sub = ''; }
   else if (n){ h1 = n===1 ? '1 agent trenger deg.' : `${n} agenter trenger deg.`; sub = [w&&`${w} jobber`, d&&`${d} er ferdig${d>1?'e':''}`].filter(Boolean).join(', '); }
@@ -357,7 +398,7 @@ function render(){
   let html;
   if (S.group==='project'){
     // Prosjekter med noen som trenger deg først; inni hvert prosjekt også de først.
-    const needs = a => ['need','error'].includes(view(a)) ? 1 : 0;
+    const needs = a => ['need','error'].includes(gview(a)) ? 1 : 0;
     const byProj = new Map();
     for (const a of [...g.need, ...g.working, ...g.done]){
       const k = a.project || 'Uten prosjekt';
@@ -445,6 +486,7 @@ function renderSheet(){
   const failed = view(a)==='error' ? failedKid(a) : null;
   const ks = kids(a).filter(k => k!==failed).sort((x,y)=>t(y.updated)-t(x.updated));
   const td = a.todos || [];
+  const sa = [...(a.subagents||[])].sort((x,y) => (x.status==='working'?0:1)-(y.status==='working'?0:1) || t(y.updated)-t(x.updated));
   const doneN = td.filter(x=>x.status==='completed').length;
   const tdMark = s => s==='completed' ? icon('check') : s==='in_progress' ? mark('working') : icon('todo');
   const arch = isHidden(a);
@@ -454,7 +496,7 @@ function renderSheet(){
   const fa = sheet.contains(document.activeElement) && document.activeElement.dataset.act;
   sheet.innerHTML = `
     <div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
-    ${a.title && a.project?`<p class="sh-proj">${esc(a.project)}</p>`:''}<h2 class="sh-name" id="sh-name" tabindex="-1">${esc(label(a))}</h2>
+    ${a.title && a.project?`<p class="sh-proj">${esc(a.project)}</p>`:''}${parentOf(a)?`<button class="from" data-act="open" data-id="${esc(parentOf(a).id)}">Startet fra ${esc(label(parentOf(a)))}</button>`:''}<h2 class="sh-name" id="sh-name" tabindex="-1">${esc(label(a))}</h2>
     <div class="sh-status">${mark(v, v==='working')}<span title="${clock(failed ? failed.updated : (a.statusSince||a.updated))}">${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${ago(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
     ${a.task?`<p class="sh-task">${esc(a.task)}</p>`:''}
 
@@ -472,6 +514,8 @@ function renderSheet(){
     ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
     ${a.lastMessage && ['done','idle','error'].includes(v)?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`:'Siste svar'}</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
     ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
+    ${subs(a).length?`<div class="block kids"><h3>Undersesjoner</h3>${subs(a).map(k=>rowHTML(k,{kid:true, proj:false})).join('')}</div>`:''}
+    ${sa.length?`<div class="block"><h3>Subagenter${running(a).length?`, ${running(a).length} jobber`:''}</h3><ul class="sublist">${sa.map(x=>`<li class="${x.status}"><span class="mark">${x.status==='working'?mark('working',true):`<span class="t" style="color:var(--done)">${icon('check')}</span>`}</span><span><b>${esc(x.desc || x.type)}</b>${x.desc?` <span class="proj">· ${esc(x.type)}</span>`:''}</span><span class="when">${ago(x.updated)}</span>${x.step?`<span class="st">${esc(x.step)}</span>`:''}</li>`).join('')}</ul></div>`:''}
     ${ks.length?`<div class="block kids"><h3>Script og CI</h3>${ks.map(k=>rowHTML(k,{kid:true})).join('')}</div>`:''}
 
     <details class="extra"><summary>${icon('chev')}Flere detaljer</summary>
@@ -629,6 +673,7 @@ document.addEventListener('click', async e => {
   if (act){
     const a = S.agents.get(S.open), k = act.dataset.act;
     if (k==='close') closeSheet();
+    if (k==='open') openSheet(act.dataset.id);
     if (k==='archive-open') openSheet('archive');
     if (k==='pref'){ S[act.dataset.k] = act.dataset.v; try { localStorage.setItem('ab_'+act.dataset.k, act.dataset.v); } catch {} render(); $(`#menu [data-k="${act.dataset.k}"][aria-checked=true]`)?.focus(); }
     if (k==='notif') toggleNotif();
@@ -637,7 +682,10 @@ document.addEventListener('click', async e => {
     if (k==='check') checkUpdate();
     if (k==='reload') location.reload();
     if (k==='theme') applyTheme(act.dataset.theme);
-    if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet(); setArchived([act.dataset.id], k==='archive'); }
+    if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet();
+      // Arkiverer du en økt, følger ferdige undersesjoner med (ellers ville de dukket opp alene).
+      const x = S.agents.get(act.dataset.id), extra = k==='archive' && x ? shown(x).filter(c => canArchive(view(c))).map(c => c.id) : [];
+      setArchived([act.dataset.id, ...extra], k==='archive'); }
     if (k==='archive-done'){
       const ids = [...S.agents.values()].filter(x => !hasParent(x) && !isHidden(x) && ['done','idle','ended'].includes(view(x))).map(x=>x.id);
       if (ids.length) setArchived(ids, true);
