@@ -61,6 +61,8 @@ På en bred skjerm (over 1200 px) står detaljene fast til høyre ved siden av l
 
 `/` (eller forstørrelsesglasset) søker i navn, prosjekt, oppgave og svar. I menyen kan du velge **Tett** visning, som gir én linje per agent på brede skjermer.
 
+Har agenten en oppgaveliste, viser raden en linje med ett felt per steg og «2 av 5». Det er antall gjorte steg, ikke et anslag på tid, og tallet kan gå ned hvis agenten legger til steg. Lista kommer fra Claude-appen (`update_plan`) eller `TodoWrite`. Korte oppgaver uten liste får ingen linje.
+
 Ferdige agenter viser om noe ikke er committet eller pushet (fra git etter hver tur), og detaljene viser branch og hvor lenge oppgaven tok.
 
 Økter uten navn vises med den første oppgaven du ga dem. Rader sorteres etter siste statusbytte, så de ikke bytter plass for hvert verktøykall. Som installert app viser ikonet hvor mange som trenger deg (der systemet støtter det).

@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { send, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt, subagentDesc, gitStatus } = require('../lib/common');
+const { planEvent } = require('../lib/plan');
 
 let buf = '';
 setTimeout(() => process.exit(0), 4500).unref(); // under de 5 s Claude Code gir hooken; rommer git-status + sending
@@ -112,9 +113,9 @@ async function handle(h) {
         tool: h.tool_name,
         file: sub ? undefined : editedFile(h),
       };
-      if (h.tool_name === 'TodoWrite' && Array.isArray((h.tool_input || {}).todos)) {
-        ev.todos = h.tool_input.todos.map((t) => ({ content: oneLine(t.content, 200), status: t.status }));
-      }
+      if (!base.sub) Object.assign(ev, planEvent(h.tool_name, h.tool_input)); // en subagents liste er ikke samtalens
+      // Planverktøyene er bokføring: ikke la dem skjule hva agenten faktisk gjør.
+      if (/^mcp__ccd_turn__/.test(h.tool_name)) { ev.kind = 'plan'; ev.step = undefined; }
       rememberSession(h.cwd, sid);
       break;
     case 'PostToolUse':

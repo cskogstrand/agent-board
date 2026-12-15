@@ -15,6 +15,7 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { DIR, ensureDir, append, oneLine, systemPrompt, threadRoot, subagentDesc } = require('./lib/common');
 const { MAX_BODY, parseEvents } = require('./lib/ingest');
+const { applyPlan } = require('./lib/plan');
 
 const args = process.argv.slice(2);
 
@@ -108,12 +109,16 @@ function apply(fileId, ev, live) {
   if (vague && prevStatus === 'working') a.step = 'Trenger godkjenning: ' + a.step.replace(/^\[[^\]]*\] /, '');
   else if (ev.step && !vague && !(ev.kind === 'note' && a.status === 'waiting')) a.step = ev.step; // notater (subagent ferdig o.l.) skjuler ikke det den venter på
   if (ev.detail !== undefined) a.detail = ev.detail;
+  // En ferdig plan hører til forrige oppgave. En uferdig beholdes: du kan ha svart på et spørsmål midt i den.
+  if (ev.task && a.todos.every((x) => x.status === 'completed')) a.todos = [];
   if (Array.isArray(ev.todos)) a.todos = ev.todos;
+  else if (ev.plan) a.todos = applyPlan(a.todos, ev.plan);
   if (ev.file && !a.files.includes(ev.file)) { a.files.push(ev.file); if (a.files.length > 40) a.files.shift(); }
   if (ev.last_message) a.lastMessage = ev.last_message;
   if (ev.git) a.git = ev.git;
   if (ev.exit_code !== undefined) a.exitCode = ev.exit_code;
   if (ev.status === 'error') a.errors++;
+  if (ev.kind === 'plan') { if (live) broadcast({ type: 'agent', agent: a }); return; } // ikke i aktivitetsloggen
   const slim = { ts: ev.ts, status: ev.status, step: ev.step || (ev.task ? 'Ny oppgave: ' + ev.task : ''), kind: ev.kind };
   a.events.push(slim);
   if (a.events.length > MAX_EVENTS) a.events.splice(0, a.events.length - MAX_EVENTS);
