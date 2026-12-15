@@ -67,7 +67,7 @@ function newAgent(id, ev) {
     id, source: ev.source || 'script', name: ev.name || ev.project || id, project: ev.project,
     status: 'idle', statusSince: ev.ts, started: ev.ts, updated: ev.ts,
     task: '', taskStarted: null, tasks: [], step: '', detail: '', todos: [], files: [],
-    events: [], errors: 0, subagents: [], pendingDesc: [],
+    events: [], errors: 0, subagents: [],
   };
 }
 
@@ -123,20 +123,19 @@ function apply(fileId, ev, live) {
   }
 }
 
-// Subagenter lever inne i økta de tilhører. Beskrivelsen fra Agent-kallet knyttes til neste nye subagent.
-// shortcut: parallelle Agent-kall kobles i rekkefølge, kan bytte beskrivelser hvis de starter i annen rekkefølge; bruk agent_id fra PostToolUse om Claude Code gir den.
+// Subagenter lever inne i økta de tilhører. Hooken sender beskrivelsen (sub.desc) ved start og stopp.
 function subagent(a, ev) {
-  if (!ev.sub && (ev.tool === 'Agent' || ev.tool === 'Task')) { a.pendingDesc.push((ev.step || '').replace(/^Subagent: /, '')); a.pendingDesc.splice(0, a.pendingDesc.length - 8); }
   if (!ev.sub) {
     if (['done', 'idle', 'ended'].includes(ev.status)) for (const s of a.subagents) if (s.status === 'working') s.status = 'done';
     return;
   }
   let s = a.subagents.find((x) => x.id === ev.sub.id);
   if (!s) {
-    s = { id: ev.sub.id, type: ev.sub.type, desc: a.pendingDesc.shift() || '', started: ev.ts };
+    s = { id: ev.sub.id, type: ev.sub.type, desc: '', started: ev.ts };
     a.subagents.push(s);
     if (a.subagents.length > 12) a.subagents.shift();
   }
+  if (ev.sub.desc) s.desc = ev.sub.desc;
   s.updated = ev.ts;
   s.status = ev.sub_done ? 'done' : 'working';
   if (ev.kind === 'tool' && ev.step) s.step = ev.step.replace(/^\[[^\]]*\] /, '');

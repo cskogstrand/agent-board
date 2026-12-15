@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt } = require('../lib/common');
+const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt, subagentDesc } = require('../lib/common');
 
 let buf = '';
 setTimeout(() => process.exit(0), 3000).unref();
@@ -89,6 +89,8 @@ function handle(h) {
   const sub = h.agent_type ? '[' + h.agent_type + '] ' : '';
   // Hendelser fra en subagent kommer med forelderens session_id, pluss agent_id/agent_type.
   if (h.agent_id || h.agent_type) base.sub = { id: String(h.agent_id || h.agent_type), type: h.agent_type || 'subagent' };
+  // Beskrivelsen leses bare ved start og stopp (ved start kan meta-fila mangle; da prompten, ellers fyller stopp inn).
+  if (base.sub && /^Subagent(Start|Stop)$/.test(h.hook_event_name)) base.sub.desc = subagentDesc(h.transcript_path, h.agent_id) || undefined;
   let ev = null;
 
   switch (h.hook_event_name) {
