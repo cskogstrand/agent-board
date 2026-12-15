@@ -249,8 +249,10 @@ function failedKid(a){
 }
 function isOld(a){ return a.status==='ended' || (Date.now()-t(a.updated)) > HIST_H*3600e3; }
 // Arkivert til agenten får en ny hendelse; da dukker den opp igjen av seg selv.
-const since = (m, a) => !!m[a.id] && t(m[a.id]) >= t(a.updated);
-function isArchived(a){ return since(S.shelf.archived, a); }
+// Siste aktivitet teller også script og CI agenten har startet, så de henter den fram fra arkivet.
+const lastActive = a => Math.max(t(a.updated), ...kids(a).map(k => t(k.updated)));
+const since = (m, a, last = t(a.updated)) => !!m[a.id] && t(m[a.id]) >= last;
+function isArchived(a){ return since(S.shelf.archived, a, lastActive(a)); }
 // Skjult = arkivert av deg, eller avsluttet/gammel og ikke hentet fram igjen.
 function isHidden(a){ return isArchived(a) || (view(a)==='ended' && !since(S.shelf.kept, a)); }
 const canArchive = v => v==='done' || v==='idle' || v==='error' || v==='ended';
