@@ -39,3 +39,16 @@ test('trådens rot er øverste forelder, og sykler stopper', () => {
   assert.ok(['x', 'y'].includes(threadRoot(all[3], find).id));
   assert.strictEqual(threadRoot({ id: 'z', parent: 'ukjent' }, find).id, 'z');
 });
+
+test('utenfor et repo: hjemmemappa og mapper rett under den vises som ~-sti', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ab-home-'));
+  const old = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    fs.mkdirSync(path.join(home, 'projects', 'løs', 'src'), { recursive: true });
+    assert.strictEqual(projectName(home), '~');
+    assert.strictEqual(projectName(path.join(home, 'projects')), '~/projects');
+    assert.strictEqual(projectName(path.join(home, 'projects', 'løs')), 'løs');
+    assert.strictEqual(projectName(path.join(home, 'projects', 'løs', 'src')), 'src');
+  } finally { process.env.HOME = old; }
+});
