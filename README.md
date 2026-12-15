@@ -40,8 +40,8 @@ Uten HTTPS (`agent-board --tailscale`, som gir `http://100.x.x.x:4777`) kan du f
 
 ## Hva du ser
 
-- **Trenger deg:** agenten venter på godkjenning, har stilt deg et spørsmål, eller et script har feilet.
-- **Jobber:** viser hva agenten gjør nå. Har den vært stille i mer enn 5 minutter, står det «stille i …».
+- **Trenger deg:** agenten venter på godkjenning, har stilt deg et spørsmål, eller et script har feilet. Raden viser hvor lenge den har ventet, og blir oransje etter 10 minutter.
+- **Jobber:** viser hva agenten gjør nå. Har den vært stille i mer enn 5 minutter, står det «stille i …», og merket blir hult. En agent som har svart, men har subagenter som fortsatt jobber, står også her.
 - **Ferdig / klar:** viser Claudes siste svar.
 - **Arkiv:** skjult som standard. Her havner avsluttede økter, økter som har vært inaktive i mer enn 12 timer, og det du har arkivert selv.
 
@@ -53,7 +53,11 @@ Ferdige agenter kan arkiveres med arkivknappen på raden, i detaljvisningen, ell
 
 **Prosjekt** er git-repoet økta startet i. En worktree hører til hovedrepoet, og en økt som `cd`-er videre bytter ikke gruppe.
 
-Med tastaturet: `j`/`k` flytter mellom radene, `Enter` åpner, `a` arkiverer eller henter fram, `Esc` lukker.
+Med tastaturet: `j`/`k` flytter mellom radene (og blar mellom agentene når detaljene er åpne), `n` hopper til neste som trenger deg, `Enter` åpner, `a` arkiverer eller henter fram, `r` fortsetter i Terminal, `c` kopierer kommandoen, `Esc` lukker og `?` åpner menyen.
+
+På en bred skjerm (over 1200 px) står detaljene fast til høyre ved siden av lista, så du kan bla med `j`/`k` uten å lukke dem.
+
+Økter uten navn vises med den første oppgaven du ga dem. Rader sorteres etter siste statusbytte, så de ikke bytter plass for hvert verktøykall. Som installert app viser ikonet hvor mange som trenger deg (der systemet støtter det).
 
 Temaknappene øverst til høyre velger mellom system, lys og mørk. Valget huskes per enhet.
 

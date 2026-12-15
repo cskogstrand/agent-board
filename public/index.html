@@ -28,6 +28,7 @@
   --font:"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
   --ease-move:cubic-bezier(.77,0,.175,1);
+  --ease-drawer:cubic-bezier(.32,.72,0,1);
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -45,7 +46,10 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .top{display:flex;align-items:center;gap:16px;color:var(--muted);font-size:15px;min-height:44px}
 .brand{font-weight:650;color:var(--ink);margin-right:auto}
 .live{display:flex;align-items:center;gap:7px}
-.live i{width:7px;height:7px;border-radius:50%;background:var(--error)}
+.live i{position:relative;width:7px;height:7px;border-radius:50%;background:var(--error);transition:background .3s}
+.live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--done);opacity:0}
+.live.beat i::after{animation:beat .9s var(--ease) forwards}
+@keyframes beat{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(3.2)}}
 .live.on i{background:var(--done)}
 .pill{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--working);color:var(--bg);font-weight:600;font-size:14px;white-space:nowrap}
 .pill:hover{opacity:.88}
@@ -73,7 +77,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .theme button[aria-checked=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 14%,transparent)}
 
 .headline{margin:40px 0 36px}
-h1,.sh-task{text-wrap:balance}
+h1{text-wrap:balance}
 .headline h1{font-size:clamp(34px,8vw,56px);line-height:1.02;letter-spacing:-.025em;font-weight:680;margin:0}
 .headline p{margin:10px 0 0;font-size:clamp(18px,3.6vw,22px);color:var(--muted);letter-spacing:-.005em}
 
@@ -94,6 +98,8 @@ h1,.sh-task{text-wrap:balance}
 .row{display:grid;grid-template-columns:1fr 46px;align-items:center;margin:0 -12px;border-radius:12px;transition:background .15s}
 .row.changed{animation:changed 1.6s ease-out}
 @keyframes changed{from{background:color-mix(in srgb,var(--c) 16%,var(--bg))}}
+.row.changed .m{animation:pop .42s var(--ease)}
+@keyframes pop{from{scale:.3;opacity:0}60%{scale:1.25}}
 .rm{display:grid;grid-template-columns:22px 1fr auto;column-gap:12px;align-items:baseline;text-align:left;padding:11px 12px;min-width:0;border-radius:12px}
 .mark{align-self:center;justify-self:center;grid-row:1 / span 2}
 .name{font-weight:620;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -101,7 +107,7 @@ h1,.sh-task{text-wrap:balance}
 .what{grid-column:2 / 4;color:var(--muted);font-size:15.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attn .what{color:var(--ink);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .attn .when,.attn .gh .n{color:var(--muted)}
-@media (max-width:700px){.row{grid-template-columns:1fr auto}}
+@media (max-width:700px){.row{grid-template-columns:1fr auto}.name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .prog{color:var(--faint);font-variant-numeric:tabular-nums}
 /* undersesjoner henger under forelderen; streken står under forelderens statusmerke */
 .tree{margin:0 0 2px 10px;padding-left:0;border-left:2px solid var(--line)}
@@ -115,7 +121,11 @@ h1,.sh-task{text-wrap:balance}
 .sublist b{font-weight:600}
 .sublist .st{grid-column:2 / 4;color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
 .sublist .done .st,.sublist .done b{color:var(--faint)}
-.from{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);min-height:44px;display:inline-flex;align-items:center}
+details.more summary{cursor:pointer;color:var(--muted);font-size:14.5px;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary svg{width:15px;height:15px;transition:transform .2s var(--ease)}
+details.more[open] summary svg{transform:rotate(90deg)}
+.from{text-align:left;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);min-height:44px;display:inline-flex;align-items:center}
 .from:hover{color:var(--ink)}
 .ib{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--faint);margin-right:2px}
 .ib:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
@@ -129,9 +139,13 @@ h1,.sh-task{text-wrap:balance}
 .m.ring{border-radius:50%;background:none;box-shadow:inset 0 0 0 2px var(--c)}
 .m.dash{height:2px;width:11px;border-radius:2px}
 .m.breathe{animation:breathe 2.2s ease-in-out infinite}
+.m.stalled{background:none;box-shadow:inset 0 0 0 2px var(--c)}
+.when.warn{color:var(--need)}
+.what .now-i{color:var(--faint)}
 @keyframes breathe{50%{opacity:.55;transform:scale(.82)}}
 
 
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .empty{color:var(--muted);font-size:17px;max-width:42ch}
 .empty code{font-size:14px;background:var(--surface);padding:2px 6px;border-radius:6px}
 
@@ -139,20 +153,30 @@ h1,.sh-task{text-wrap:balance}
 .keys kbd{font:12.5px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 @media not ((hover:hover) and (pointer:fine)){.keys{display:none}}
 
-/* detaljer */
+/* detaljer. På brede skjermer står arket fast til høyre ved siden av lista, uten mørk bakgrunn. */
+@media (min-width:1200px){
+  body.docked .wrap{margin-left:max(20px,calc((100vw - 520px - 680px)/2));transition:margin .36s var(--ease-drawer)}
+  body.docked #scrim{display:none}
+  body.docked #sheet{box-shadow:-1px 0 0 var(--line)}
+  body.docked .row.sel{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+}
+.wrap{transition:margin .36s var(--ease-drawer)}
 #scrim{position:fixed;inset:0;background:rgb(0 0 0 / .4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 #scrim.on{opacity:1;pointer-events:auto}
 #sheet{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--bg);z-index:21;overflow:auto;
-  transform:translateX(102%);transition:transform .24s var(--ease);
+  transform:translateX(100%);visibility:hidden;transition:transform .36s var(--ease-drawer),visibility 0s .36s;
   padding:max(12px,env(safe-area-inset-top)) 24px max(40px,env(safe-area-inset-bottom));box-shadow:-1px 0 0 var(--line),-12px 0 32px rgb(0 0 0 / .12)}
-#sheet.on{transform:none}
+#sheet.on{transform:none;visibility:visible;transition:transform .36s var(--ease-drawer)}
+#scrim{transition:opacity .3s var(--ease)}
 .sh-top{display:flex;justify-content:flex-end;align-items:center;margin:0 -10px 12px}
 .close{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--muted);padding:0 10px;min-height:44px}
 .close:hover{color:var(--ink)}
 .sh-proj{margin:0 0 4px;color:var(--muted);font-size:15px}
 .sh-name{font-size:30px;font-weight:680;letter-spacing:-.02em;line-height:1.1;margin:0;overflow-wrap:anywhere}
 .sh-status{display:flex;align-items:center;gap:9px;margin-top:8px;color:var(--muted)}
-.sh-task{font-size:19px;line-height:1.4;margin:22px 0 0}
+.sh-task{font-size:19px;line-height:1.4;margin:22px 0 0;display:block;text-align:left;cursor:pointer}
+.sh-task:not(.full){display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+@media (max-width:700px){.sh-task{font-size:17px}}
 .block{margin-top:28px}
 .block h3{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 8px}
 .now{font-size:16px}
@@ -164,6 +188,8 @@ h1,.sh-task{text-wrap:balance}
 .btn.quiet:hover{opacity:1;background:color-mix(in srgb,var(--ink) 6%,var(--surface))}
 .link{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);padding:10px 0}
 .link:hover{color:var(--ink)}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin:0 0 10px}
+.bar i{display:block;height:100%;background:var(--done);transform-origin:left;transition:transform .5s var(--ease)}
 .todos{list-style:none;margin:0;padding:0}
 .todos li{display:grid;grid-template-columns:22px 1fr;column-gap:8px;padding:4px 0;color:var(--muted)}
 .todos li.in_progress{color:var(--ink);font-weight:600}
@@ -190,25 +216,20 @@ details.extra summary:hover{color:var(--ink)}
 
 .toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:16px;width:max-content;max-width:calc(100vw - 32px);
   background:var(--ink);color:var(--bg);padding:6px 8px 6px 16px;min-height:44px;border-radius:12px;z-index:30;font-size:15px;
-  box-shadow:0 6px 24px rgb(0 0 0 / .2);animation:toastin .22s var(--ease)}
+  box-shadow:0 6px 24px rgb(0 0 0 / .2);transition:opacity .3s var(--ease),transform .3s var(--ease)}
+@starting-style{.toast{opacity:0;transform:translate(-50%,16px)}}
+.toast.out{opacity:0;transform:translate(-50%,16px);transition-duration:.2s}
 .toast button{font-weight:650;padding:0 10px;min-height:36px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
-@keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 
-/* Animate.css v4.1.1 (utdrag): fadeInDown, fadeInUp, headShake, bounceIn. Redusert bevegelse slås av av regelen under. */
+/* Animate.css v4.1.1 (utdrag): headShake, bounceIn. Redusert bevegelse slås av av regelen under. */
 :root{--animate-duration:1s}
 .animate__animated{animation-duration:var(--animate-duration);animation-fill-mode:both}
-.animate__fast{animation-duration:calc(var(--animate-duration)*.8)}
-.animate__faster{animation-duration:calc(var(--animate-duration)/2)}
-@keyframes fadeInDown{0%{opacity:0;transform:translate3d(0,-100%,0)}to{opacity:1;transform:translateZ(0)}}
-.animate__fadeInDown{animation-name:fadeInDown}
-@keyframes fadeInUp{0%{opacity:0;transform:translate3d(0,100%,0)}to{opacity:1;transform:translateZ(0)}}
-.animate__fadeInUp{animation-name:fadeInUp}
 @keyframes headShake{0%{transform:translateX(0)}6.5%{transform:translateX(-6px) rotateY(-9deg)}18.5%{transform:translateX(5px) rotateY(7deg)}31.5%{transform:translateX(-3px) rotateY(-5deg)}43.5%{transform:translateX(2px) rotateY(3deg)}50%{transform:translateX(0)}}
 .animate__headShake{animation-timing-function:ease-in-out;animation-name:headShake}
 @keyframes bounceIn{0%,20%,40%,60%,80%,to{animation-timing-function:cubic-bezier(.215,.61,.355,1)}0%{opacity:0;transform:scale3d(.3,.3,.3)}20%{transform:scale3d(1.1,1.1,1.1)}40%{transform:scale3d(.9,.9,.9)}60%{opacity:1;transform:scale3d(1.03,1.03,1.03)}80%{transform:scale3d(.97,.97,.97)}to{opacity:1;transform:scaleX(1)}}
 .animate__bounceIn{animation-duration:calc(var(--animate-duration)*.75);animation-name:bounceIn}
 
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-property:opacity,visibility!important}}
 </style>
 </head>
 <body>
@@ -228,20 +249,27 @@ details.extra summary:hover{color:var(--ink)}
   <div id="menu-body"></div>
 </div>
 <div id="scrim"></div>
+<div class="sr" id="say" aria-live="polite"></div>
 <aside id="sheet" aria-modal="true" role="dialog" aria-labelledby="sh-name" inert></aside>
 
 <script>
 const PAGE_VERSION = '__VERSION__'; // settes av serveren
-const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set(), fresh:new Set() };
+const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set(), bar:{} };
 const HIST_H = 12;
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name');
-// Samtalenavnet hvis Claude Code har et, ellers prosjektet.
-const label = a => a.title || a.name;
+// Samtalenavnet hvis Claude Code har et, ellers første oppgave i økta, ellers prosjektet.
+// shortcut: serveren husker bare de 6 siste oppgavene, så navnet på en lang, navnløs økt kan skifte; gi økta et navn for å låse det.
+const firstTask = a => a.source==='claude-code' && a.tasks?.length ? a.tasks[a.tasks.length-1].text : '';
+const label = a => a.title || firstTask(a) || a.name;
+const projOf = a => label(a)!==a.name && a.project ? a.project : '';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const t = ts => Date.parse(ts) || 0;
 const mobile = () => matchMedia('(max-width:700px)').matches;
+const wide = () => matchMedia('(min-width:1200px)').matches;
+const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
 
 // ---------- ikoner (Lucide-stil, 24px rutenett) ----------
 const ICON = {
@@ -285,8 +313,10 @@ function humanize(step){
   let m;
   if ((m = /needs your permission to use (\S+)/i.exec(step))) return `Vil bruke ${m[1]} og venter på godkjenning`;
   if (/waiting for your input/i.test(step)) return 'Venter på svar fra deg';
-  return step.replace(/^Trenger godkjenning: /,'Vil gjøre: ');
+  return step.replace(/^\[[^\]]*\] /,'').replace(/^Trenger godkjenning: /,'Vil gjøre: ');
 }
+// Første meningsfulle linje av et svar, uten markdown-tegn.
+const plain = s => String(s||'').split('\n').map(x => x.replace(/^[#>*\-\s`|]+/,'').replace(/[*`_]{1,3}/g,'').trim()).find(Boolean) || '';
 const STATUS = {
   need:   {label:'Trenger deg', shape:'diamond', c:'var(--need)'},
   error:  {label:'Noe feilet',  shape:'square',  c:'var(--error)'},
@@ -295,7 +325,7 @@ const STATUS = {
   idle:   {label:'Klar',        shape:'ring',    c:'var(--idle)'},
   ended:  {label:'Avsluttet',   shape:'dash',    c:'var(--idle)'},
 };
-const mark = (k, breathe) => `<span class="m ${STATUS[k].shape}${breathe?' breathe':''}" style="--c:${STATUS[k].c}"></span>`;
+const mark = (k, breathe, cls='') => `<span class="m ${STATUS[k].shape}${breathe?' breathe':''} ${cls}" style="--c:${STATUS[k].c}"></span>`;
 
 // ---------- modell ----------
 // Barn: script/CI agenten startet (kids), og Claude-økter den startet i appen (subs, undersesjoner).
@@ -311,7 +341,8 @@ const shown = a => subs(a).filter(k => !isHidden(k));
 const RANK = {need:0, error:1, working:2, done:3, idle:4, ended:5};
 // Gruppen en tråd havner i: den mest presserende av økta og undersesjonene.
 function gview(a){ return [a, ...shown(a)].map(x => x===a ? view(x) : gview(x)).sort((x,y)=>RANK[x]-RANK[y])[0]; }
-const running = a => (a.subagents||[]).filter(s => s.status==='working');
+// En subagent som ikke har gitt lyd fra seg på 10 minutter, regnes ikke som i gang (SubagentStop kan mangle).
+const running = a => (a.subagents||[]).filter(s => s.status==='working' && Date.now()-t(s.updated) < 10*60e3);
 function failedKid(a){
   return kids(a).filter(k => k.status==='error' && t(k.updated) >= t(a.taskStarted || a.started)).sort((x,y)=>t(y.updated)-t(x.updated))[0];
 }
@@ -329,7 +360,7 @@ function view(a){
   if (isOld(a)) return 'ended';
   if (a.status==='waiting' || a.status==='blocked') return 'need';
   if (a.status==='error') return 'error';
-  if (a.status==='working') return 'working';
+  if (a.status==='working' || running(a).length) return 'working'; // også når subagenter jobber videre etter svaret
   if (failedKid(a)) return 'error'; // agenten har stoppet, men noe den kjørte feilet
   if (a.status==='done') return 'done';
   return 'idle';
@@ -339,9 +370,19 @@ function line(a, v){
   if (v==='need') return humanize(a.step) || 'Venter på deg';
   if (fk && v==='error') return `${fk.name} feilet`;
   if (v==='error') return a.step || 'Feilet';
+  // Lista viser hva agenten gjør nå, og når den er ferdig: hva den svarte. Oppgaven står i detaljene.
+  if (v==='working') return /^Ferdig/.test(a.step||'') ? 'Venter på subagenter' : humanize(a.step) || a.task || 'Jobber';
+  if (a.lastMessage) return plain(a.lastMessage);
   if (a.task) return a.task;
   if (v==='idle') return 'Klar for en oppgave';
   return a.step || '';
+}
+// Jobber, men ingen hendelse på over 5 minutter: kan ha hengt seg opp.
+const stalled = a => view(a)==='working' && !running(a).length && Date.now()-t(a.updated) > 5*60e3;
+function when(a, v){
+  if (v==='need'){ const s = a.statusSince || a.updated; return {txt:`venter ${ago(s)}`, warn: Date.now()-t(s) > 10*60e3}; }
+  if (stalled(a)) return {txt:`stille i ${ago(a.updated)}`, warn:true};
+  return {txt: ago(a.updated)};
 }
 function progress(a){
   const td = a.todos || [];
@@ -351,21 +392,20 @@ function progress(a){
 
 // ---------- liste ----------
 function rowHTML(a, opt={}){
-  const v = view(a), lb = label(a);
-  const proj = a.title && opt.proj !== false && a.project ? a.project : '';
+  const v = view(a), lb = label(a), w = when(a, v), st = stalled(a);
+  const proj = opt.proj !== false ? projOf(a) : '';
   const p = progress(a);
   const arch = isHidden(a);
   const btn = opt.kid ? '' : arch
     ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(lb)}" title="Hent fram">${icon('restore')}</button>`
     : canArchive(v) && v!=='error' && !shown(a).some(k => !canArchive(gview(k))) ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(lb)}" title="Arkiver">${icon('archive')}</button>` : '';
   // Animasjonsklassene står bare i første tegning etter endringen; lista tegnes på nytt hvert 20. sekund.
-  const anim = S.fresh.has(a.id) ? ' animate__animated animate__fadeInUp animate__faster' : '';
   const shake = S.changed.has(a.id) && (v==='need'||v==='error') ? ' animate__animated animate__headShake' : '';
-  return `<div class="row ${S.changed.has(a.id)?'changed':''}${anim}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}">
-    <button class="rm${shake}" aria-label="${esc(lb)}${proj?`, ${esc(proj)}`:''}: ${STATUS[v].label}. ${esc(line(a, v))}">
-      <span class="mark">${mark(v, v==='working')}</span>
+  return `<div class="row${S.changed.has(a.id)?' changed':''}${S.open===a.id?' sel':''}" data-id="${esc(a.id)}" data-v="${v}" style="--c:${STATUS[v].c}">
+    <button class="rm${shake}" aria-label="${esc(lb)}${proj?`, ${esc(proj)}`:''}: ${st?'Stille':STATUS[v].label}, ${esc(w.txt)}. ${esc(line(a, v))}"${a.task?` title="${esc(a.task)}"`:''}>
+      <span class="mark">${mark(v, v==='working' && !st, st?'stalled':'')}</span>
       <span class="name">${esc(lb)}${proj?`<span class="proj"> · ${esc(proj)}</span>`:''}</span>
-      <span class="when">${ago(a.updated)}</span>
+      <span class="when${w.warn?' warn':''}">${esc(w.txt)}</span>
       <span class="what">${p?`<span class="prog">${p}</span>&ensp;`:''}${esc(line(a, v))}</span>
       ${subLine(a)}
     </button>${btn}
@@ -392,15 +432,16 @@ function render(){
     else if (v==='working') g.working.push(a);
     else g.done.push(a);
   }
-  const recent = (x,y) => t(y.updated)-t(x.updated);
+  // Siste endring = siste statusbytte, ikke siste hendelse, så radene ikke bytter plass for hvert verktøykall.
+  const recent = (x,y) => t(y.statusSince || y.updated)-t(x.statusSince || x.updated);
   const byName = (x,y) => label(x).localeCompare(label(y), 'no');
   const order = S.sort==='name' ? byName : recent;
   g.need.sort(S.sort==='name' ? byName : (x,y)=>t(x.statusSince)-t(y.statusSince)); // lengst ventende først
   g.working.sort(order); g.done.sort(order); g.old.sort(order);
 
   // Overskriften svarer på spørsmålet.
-  // Tellingen gjelder hver økt, også undersesjoner.
-  const vis = all.filter(a => !isHidden(a)), cnt = k => vis.filter(a => k.includes(view(a))).length;
+  // Tellingen gjelder hver tråd (økt med undersesjoner), som gruppene.
+  const vt = top.filter(a => !isHidden(a)).map(gview), cnt = k => vt.filter(v => k.includes(v)).length;
   const n = cnt(['need','error']), w = cnt(['working']), d = cnt(['done','idle']);
   let h1, sub;
   if (!top.length){ h1 = 'Ingen agenter ennå.'; sub = ''; }
@@ -408,8 +449,15 @@ function render(){
   else if (w){ h1 = w===1 ? '1 agent jobber.' : `${w} agenter jobber.`; sub = d ? `${d} er ferdig${d>1?'e':''}. Ingen trenger deg.` : 'Ingen trenger deg.'; }
   else if (d){ h1 = 'Alle er ferdige.'; sub = 'Ingen jobber akkurat nå.'; }
   else { h1 = 'Alt er stille.'; sub = ''; }
-  $('#headline').innerHTML = `<h1>${h1}</h1>${sub?`<p>${sub.charAt(0).toUpperCase()+sub.slice(1)}${sub.endsWith('.')?'':'.'}</p>`:''}`;
+  const head = `<h1>${h1}</h1>${sub?`<p>${sub.charAt(0).toUpperCase()+sub.slice(1)}${sub.endsWith('.')?'':'.'}</p>`:''}`;
+  if ($('#headline').innerHTML !== head){
+    const was = $('#headline h1')?.textContent;
+    $('#headline').innerHTML = head;
+    // Overskriften glir inn når svaret endrer seg, ikke ved første tegning.
+    if (was && was!==h1) $('#headline h1').animate(still() ? [{opacity:.3},{opacity:1}] : [{opacity:0, transform:'translateY(6px)'},{opacity:1, transform:'none'}], {duration:280, easing:EASE});
+  }
   document.title = n ? `(${n}) Agenter` : 'Agenter';
+  if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(()=>{});
 
   const grp = (title, list, cls='', extra='', opt) => list.length
     ? `<section class="group ${cls}"><div class="gh"><h2>${esc(title)}</h2><span class="n">${list.length}</span>${extra}</div>${list.map(a=>rowHTML(a, opt)).join('')}</section>` : '';
@@ -440,32 +488,31 @@ function render(){
   const fid = inList && f.closest('.row')?.dataset.id;
   const fsel = inList && (f.classList.contains('ib') ? '.ib' : f.classList.contains('rm') ? '.rm' : `[data-act="${f.dataset.act}"]`);
   // FLIP: rader som bytter plass glir fra gammel til ny plass i stedet for å hoppe.
+  // Rader som ikke sto der før (ny agent, hentet fram, angret), glir inn. Ingenting animeres ved første tegning.
   const before = new Map([...$('#list').querySelectorAll('.row[data-id]')].map(r => [r.dataset.id, r.getBoundingClientRect().top]));
   $('#list').innerHTML = html;
-  if (!matchMedia('(prefers-reduced-motion:reduce)').matches){
-    const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-move');
-    for (const r of $('#list').querySelectorAll('.row[data-id]')){
-      const dy = before.get(r.dataset.id) - r.getBoundingClientRect().top;
-      if (Math.abs(dy) > 1) r.animate([{transform:`translateY(${dy}px)`}, {transform:'none'}], {duration:260, easing:ease});
-    }
+  const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-move');
+  let k = 0;
+  for (const r of before.size ? $('#list').querySelectorAll('.row[data-id]') : []){
+    const y = before.get(r.dataset.id), dy = y - r.getBoundingClientRect().top;
+    if (y === undefined) r.animate(still() ? [{opacity:0},{opacity:1}] : [{opacity:0, transform:'translateY(10px) scale(.98)'},{opacity:1, transform:'none'}], {duration:320, delay:40*k++, easing:EASE, fill:'backwards'});
+    else if (!still() && Math.abs(dy) > 1) r.animate([{transform:`translateY(${dy}px)`}, {transform:'none'}], {duration:300, easing:ease});
   }
   if (inList) (fid ? $(`#list .row[data-id="${CSS.escape(fid)}"] ${fsel}`) : $(`#list ${fsel}`))?.focus();
   const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
   const seg = (k, name, opts) => `<h3 id="lbl-${k}">${name}</h3><div class="seg" role="radiogroup" aria-labelledby="lbl-${k}">${opts.map(([v,l]) => `<button role="radio" aria-checked="${S[k]===v}" data-act="pref" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const menu = seg('group', 'Grupper etter', [['status','Status'],['project','Prosjekt']])
     + (S.group==='project' ? seg('gsort', 'Sorter grupper', [['name','Navn'],['started','Først startet']]) : '')
-    + seg('sort', 'Sorter etter', [['recent','Siste aktivitet'],['name','Navn']])
+    + seg('sort', 'Sorter etter', [['recent','Siste endring'],['name','Navn']])
     + '<div class="sep"></div>' + (notifSupported()
       ? `<button class="mi" data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? `<button class="mi" data-act="testpush">Send testvarsel</button>` : ''}<div class="sep"></div>`
       : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p><div class="sep"></div>` : '')
     + (S.update?.canUpdate ? `<button class="mi" data-act="check">Se etter oppdatering</button>` : '')
     + `<p>Agent Board v${esc(PAGE_VERSION)}</p>`
-    + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> flytter, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>Esc</kbd> lukker</p>`;
+    + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> neste og forrige, <kbd>n</kbd> neste som trenger deg, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>r</kbd> fortsetter i Terminal, <kbd>c</kbd> kopierer kommandoen, <kbd>Esc</kbd> lukker, <kbd>?</kbd> denne menyen</p>`;
   // Tegn bare på nytt ved endring, så fokus i en åpen meny ikke forsvinner hvert 20. sekund.
   if ($('#menu-body').innerHTML !== menu) $('#menu-body').innerHTML = menu;
-  S.changed.clear(); S.fresh.clear();
-  // Overskriften kommer inn én gang, ved første tegning.
-  if (!S.drawn){ S.drawn = true; $('#headline').classList.add('animate__animated','animate__fadeInDown','animate__fast'); }
+  S.changed.clear();
   renderUpdate();
   if (S.open) renderSheet();
 }
@@ -500,8 +547,12 @@ async function checkUpdate(){
 function renderSheet(){
   const a = S.agents.get(S.open), isArch = S.open==='archive';
   const sheet = $('#sheet');
-  sheet.inert = !a && !isArch; $('.wrap').inert = !sheet.inert;
-  if (sheet.inert){ sheet.classList.remove('on'); $('#scrim').classList.remove('on'); return; }
+  // På brede skjermer står arket ved siden av lista, og lista er fortsatt i bruk.
+  const docked = !!a && wide();
+  document.body.classList.toggle('docked', docked);
+  sheet.inert = !a && !isArch; $('.wrap').inert = !sheet.inert && !docked;
+  sheet.setAttribute('aria-modal', String(!docked));
+  if (sheet.inert){ sheet.classList.remove('on'); $('#scrim').classList.remove('on'); sheet.dataset.sig = ''; return; }
   if (isArch){
     const fa = sheet.contains(document.activeElement) && document.activeElement.closest('.row')?.dataset.id;
     sheet.innerHTML = `<div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
@@ -523,12 +574,19 @@ function renderSheet(){
   const showNow = v==='working' || v==='need';
   const nowText = v==='need' ? humanize(a.step) : a.step;
 
-  const fa = sheet.contains(document.activeElement) && document.activeElement.dataset.act;
+  // Tegn bare på nytt når noe i arket har endret seg (ellers lukkes «Flere detaljer» og fokus forsvinner).
+  const sig = JSON.stringify([a, ks.map(k => [k.id, k.updated]), subs(a).map(k => [k.id, k.updated, isHidden(k)]), S.canResume, mobile(), arch, Math.floor(Date.now()/60e3)]);
+  if (sheet.dataset.sig === sig && sheet.classList.contains('on')) return;
+  const keep = { sig, open: [...sheet.querySelectorAll('details[data-k][open]')].map(d => d.dataset.k), top: sheet.scrollTop,
+    act: sheet.contains(document.activeElement) && (document.activeElement.dataset.act || 'heading') };
+  const saRun = sa.filter(x => running(a).includes(x)), saDone = sa.filter(x => !saRun.includes(x));
+  const saLi = x => `<li class="${saRun.includes(x)?'working':'done'}"><span class="mark">${saRun.includes(x)?mark('working',true):`<span class="t" style="color:var(--done)">${icon('check')}</span>`}</span><span><b>${esc(x.desc || x.type)}</b>${x.desc?` <span class="proj">· ${esc(x.type)}</span>`:''}</span><span class="when">${ago(x.updated)}</span>${x.step?`<span class="st">${esc(x.step)}</span>`:''}</li>`;
+  const ratio = td.length ? doneN/td.length : 0;
   sheet.innerHTML = `
     <div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
-    ${a.title && a.project?`<p class="sh-proj">${esc(a.project)}</p>`:''}${parentOf(a)?`<button class="from" data-act="open" data-id="${esc(parentOf(a).id)}">Startet fra ${esc(label(parentOf(a)))}</button>`:''}<h2 class="sh-name" id="sh-name" tabindex="-1">${esc(label(a))}</h2>
+    ${projOf(a)?`<p class="sh-proj">${esc(a.project)}</p>`:''}${parentOf(a)?`<button class="from" data-act="open" data-id="${esc(parentOf(a).id)}">Startet fra ${esc(label(parentOf(a)))}</button>`:''}<h2 class="sh-name" id="sh-name" tabindex="-1">${esc(label(a))}</h2>
     <div class="sh-status">${mark(v, v==='working')}<span title="${clock(failed ? failed.updated : (a.statusSince||a.updated))}">${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${ago(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
-    ${a.task?`<p class="sh-task">${esc(a.task)}</p>`:''}
+    ${a.task?`<button class="sh-task${S.full===a.id?' full':''}" data-act="task" aria-expanded="${S.full===a.id}" title="Vis hele oppgaven">${esc(a.task)}</button>`:''}
 
     ${showNow && nowText?`<div class="block"><h3>Akkurat nå</h3><div class="now">${esc(nowText)} <span>· ${ago(a.updated)}</span></div></div>`:''}
     ${failed && failed.detail?`<div class="block"><h3>Utdata fra ${esc(failed.name)}</h3><pre class="out">${esc(failed.detail)}</pre></div>`:''}
@@ -541,14 +599,14 @@ function renderSheet(){
       ${!isCC && a.url?`<a class="link" href="${esc(a.url)}" target="_blank" rel="noopener">Åpne jobben</a>`:''}
     </div>
 
-    ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
-    ${a.lastMessage && ['done','idle','error'].includes(v)?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`:'Siste svar'}</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
+    ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><div class="bar"><i style="transform:scaleX(${ratio})"></i></div><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
+    ${a.lastMessage && v!=='need'?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`:'Siste svar'}</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
     ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
     ${subs(a).length?`<div class="block kids"><h3>Undersesjoner</h3>${subs(a).map(k=>rowHTML(k,{kid:true, proj:false})).join('')}</div>`:''}
-    ${sa.length?`<div class="block"><h3>Subagenter${running(a).length?`, ${running(a).length} jobber`:''}</h3><ul class="sublist">${sa.map(x=>`<li class="${x.status}"><span class="mark">${x.status==='working'?mark('working',true):`<span class="t" style="color:var(--done)">${icon('check')}</span>`}</span><span><b>${esc(x.desc || x.type)}</b>${x.desc?` <span class="proj">· ${esc(x.type)}</span>`:''}</span><span class="when">${ago(x.updated)}</span>${x.step?`<span class="st">${esc(x.step)}</span>`:''}</li>`).join('')}</ul></div>`:''}
+    ${sa.length?`<div class="block"><h3>Subagenter${saRun.length?`, ${saRun.length} jobber`:''}</h3>${saRun.length?`<ul class="sublist">${saRun.map(saLi).join('')}</ul>`:''}${saDone.length?`<details class="more" data-k="subdone"><summary>${icon('chev')}${saDone.length} ferdig${saDone.length>1?'e':''}</summary><ul class="sublist">${saDone.map(saLi).join('')}</ul></details>`:''}</div>`:''}
     ${ks.length?`<div class="block kids"><h3>Script og CI</h3>${ks.map(k=>rowHTML(k,{kid:true})).join('')}</div>`:''}
 
-    <details class="extra"><summary>${icon('chev')}Flere detaljer</summary>
+    <details class="extra" data-k="extra"><summary>${icon('chev')}Flere detaljer</summary>
       ${a.files&&a.files.length?`<div class="block"><h3>Endrede filer</h3><ul class="files">${a.files.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
       <div class="block"><h3>Aktivitet</h3><ul class="log">${log(a).map(e=>`<li><time>${clock(e.ts)}</time><span>${e.who?`<b>${esc(e.who)}</b> `:''}${esc(humanize(e.step) || STATUS[e.status==='waiting'?'need':e.status]?.label || '')}</span></li>`).join('')}</ul></div>
       ${a.tasks&&a.tasks.length>1?`<div class="block"><h3>Tidligere oppgaver</h3><ul class="files">${a.tasks.slice(1).map(x=>`<li>${esc(x.text)}</li>`).join('')}</ul></div>`:''}
@@ -559,19 +617,28 @@ function renderSheet(){
       </dl>
       ${isCC && a.cwd && !mobile()?`<div class="actions"><a class="link" href="claude://code/new?folder=${encodeURIComponent(a.cwd)}">Ny økt i Claude-appen i denne mappen</a></div>`:''}
     </details>`;
-  sheet.classList.add('on'); $('#scrim').classList.add('on');
-  if (fa) sheet.querySelector(`[data-act="${fa}"]`)?.focus();
+  sheet.dataset.sig = keep.sig;
+  for (const k of keep.open) sheet.querySelector(`details[data-k="${k}"]`)?.setAttribute('open', '');
+  sheet.scrollTop = keep.top;
+  if (keep.act) (sheet.querySelector(`[data-act="${keep.act}"]`) || $('#sh-name'))?.focus({preventScroll:true});
+  // Planen fylles fra forrige verdi, så du ser at noe ble gjort.
+  const prev = S.bar[a.id]; S.bar[a.id] = ratio;
+  if (prev !== undefined && prev !== ratio && !still()) sheet.querySelector('.bar i')?.animate([{transform:`scaleX(${prev})`},{transform:`scaleX(${ratio})`}], {duration:600, easing:EASE});
+  sheet.classList.add('on'); $('#scrim').classList.toggle('on', !docked);
 }
+matchMedia('(min-width:1200px)').addEventListener('change', () => { $('#sheet').dataset.sig = ''; renderSheet(); });
 // Arket får en historikk-oppføring, så tilbake-gesten på mobil lukker det.
 function openSheet(id){
   if (id!=='archive' && !S.agents.has(id)) return;
   const was = S.open; S.open = id; renderSheet();
+  document.querySelectorAll('#list .row').forEach(r => r.classList.toggle('sel', r.dataset.id===id));
   if (!was) history.pushState({sheet:1}, '');
   $('#sh-name')?.focus();
 }
 function dropSheet(){
   const id = S.open; if (!id) return;
   S.open = null; renderSheet();
+  document.querySelectorAll('#list .row.sel').forEach(r => r.classList.remove('sel'));
   (id==='archive' ? $('#arch-btn') : $(`#list .row[data-id="${CSS.escape(id)}"] .rm`))?.focus();
 }
 // Agentens egne hendelser flettet med script og CI den har startet, nyeste først.
@@ -585,12 +652,13 @@ function shq(s){ return "'" + String(s).replace(/'/g,"'\\''") + "'"; }
 function toast(msg, undo){
   document.querySelectorAll('.toast').forEach(x=>x.remove());
   const d=document.createElement('div'); d.className='toast'; d.setAttribute('role','status'); d.textContent=msg;
-  if (undo){ const b=document.createElement('button'); b.textContent='Angre'; b.onclick=()=>{ d.remove(); undo(); }; d.append(b); }
-  document.body.append(d); setTimeout(()=>d.remove(), undo ? 8000 : 2200);
+  const bye = () => { d.classList.add('out'); setTimeout(()=>d.remove(), 200); };
+  if (undo){ const b=document.createElement('button'); b.textContent='Angre'; b.onclick=()=>{ bye(); undo(); }; d.append(b); }
+  document.body.append(d); setTimeout(bye, undo ? 8000 : 2600);
 }
 async function setArchived(ids, on, quiet){
   const r = await post('/api/archive', {ids, archived:on});
-  if (!r.ok) return toast(r.error || 'Kunne ikke arkivere');
+  if (!r.ok){ render(); return toast(r.error || 'Kunne ikke arkivere'); }
   if (quiet) return;
   const what = ids.length===1 ? (S.agents.get(ids[0]) ? label(S.agents.get(ids[0])) : 'Agenten') : `${ids.length} agenter`;
   toast(on ? `${what} er arkivert` : `${what} er hentet fram`, () => setArchived(ids, !on, true));
@@ -663,6 +731,12 @@ function openFromHash(){
 // ---------- strøm ----------
 let ES = null, lastMsg = Date.now(), raf = 0;
 function schedule(){ if (!raf) raf = requestAnimationFrame(()=>{ raf=0; render(); }); }
+const say = msg => { $('#say').textContent = ''; setTimeout(() => $('#say').textContent = msg, 50); };
+// Live-prikken slår et lite slag når det kommer nye hendelser, så du ser at boardet lever.
+function beat(){
+  const l = $('#live'); if (still() || Date.now()-(beat.t||0) < 1500) return;
+  beat.t = Date.now(); l.classList.remove('beat'); void l.offsetWidth; l.classList.add('beat');
+}
 function setLive(on){ $('#live').className = 'live' + (on?' on':''); $('#live span').textContent = on ? 'Live' : 'Frakoblet'; }
 function connect(){
   if (ES) ES.close();
@@ -673,14 +747,15 @@ function connect(){
     lastMsg = Date.now();
     const msg = JSON.parse(m.data);
     if (msg.type==='snapshot'){
-      S.agents = new Map(msg.agents.map(a=>[a.id,a])); if (!S.drawn) S.fresh = new Set(S.agents.keys()); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf; S.update = msg.update || null;
+      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf; S.update = msg.update || null;
       if (S.updating && S.update && S.update.version !== PAGE_VERSION) return location.reload();
       render(); openFromHash();
     } else if (msg.type==='agent'){
       const prev = S.agents.get(msg.agent.id);
       S.agents.set(msg.agent.id, msg.agent);
-      if (prev && view(prev)!==view(msg.agent)) S.changed.add(msg.agent.id);
-      if (!prev) S.fresh.add(msg.agent.id);
+      const nv = view(msg.agent);
+      if (prev && view(prev)!==nv){ S.changed.add(msg.agent.id); if (nv==='need'||nv==='error') say(`${label(msg.agent)}: ${STATUS[nv].label}. ${line(msg.agent, nv)}`); }
+      beat();
       maybeNotify(prev, msg.agent);
       schedule();
     } else if (msg.type==='update'){
@@ -704,6 +779,7 @@ document.addEventListener('click', async e => {
   if (act){
     const a = S.agents.get(S.open), k = act.dataset.act;
     if (k==='close') closeSheet();
+    if (k==='task'){ S.full = S.full===S.open ? null : S.open; act.classList.toggle('full'); act.ariaExpanded = String(S.full===S.open); }
     if (k==='open') openSheet(act.dataset.id);
     if (k==='archive-open') openSheet('archive');
     if (k==='pref'){ S[act.dataset.k] = act.dataset.v; try { localStorage.setItem('ab_'+act.dataset.k, act.dataset.v); } catch {} render(); $(`#menu [data-k="${act.dataset.k}"][aria-checked=true]`)?.focus(); }
@@ -714,11 +790,16 @@ document.addEventListener('click', async e => {
     if (k==='reload') location.reload();
     if (k==='theme') applyTheme(act.dataset.theme);
     if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet();
+      // Raden glir ut til høyre før den forsvinner, så du ser hvor den ble av.
+      const row = k==='archive' && act.closest('#list .row');
+      if (row && !still()) await row.animate([{opacity:1, transform:'none'},{opacity:0, transform:'translateX(40px)'}], {duration:200, easing:EASE, fill:'forwards'}).finished;
       // Arkiverer du en økt, følger ferdige undersesjoner med (ellers ville de dukket opp alene).
       const x = S.agents.get(act.dataset.id), extra = k==='archive' && x ? shown(x).filter(c => canArchive(view(c))).map(c => c.id) : [];
       setArchived([act.dataset.id, ...extra], k==='archive'); }
     if (k==='archive-done'){
       const ids = [...S.agents.values()].filter(x => !hasParent(x) && !isHidden(x) && ['done','idle','ended'].includes(view(x))).map(x=>x.id);
+      if (ids.length && !still()) await Promise.all([...document.querySelectorAll('#list .row')].filter(r => ids.includes(r.dataset.id))
+        .map((r, i) => r.animate([{opacity:1, transform:'none'},{opacity:0, transform:'translateX(40px)'}], {duration:200, delay:30*i, easing:EASE, fill:'forwards'}).finished));
       if (ids.length) setArchived(ids, true);
     }
     if (k==='copy' && a){
@@ -735,17 +816,26 @@ document.addEventListener('click', async e => {
   if (row) openSheet(row.parentElement.dataset.id);
 });
 $('#scrim').onclick = closeSheet;
+// Taster: j/k flytter (og blar mellom agentene når detaljene er åpne), n hopper til neste som trenger deg.
 document.addEventListener('keydown', e => {
   if (e.key==='Escape' && S.open) return closeSheet();
-  if (S.open || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-  const rows = [...document.querySelectorAll('#list .rm')];
-  const i = rows.indexOf(document.activeElement.closest?.('.row')?.querySelector('.rm'));
-  if (e.key==='j' || e.key==='k'){
-    e.preventDefault();
-    rows[i<0 ? 0 : Math.max(0, Math.min(rows.length-1, i + (e.key==='j'?1:-1)))]?.focus();
-  } else if (e.key==='a' && i>=0){
-    rows[i].parentElement.querySelector('.ib')?.click();
+  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || S.open==='archive') return;
+  if (e.key==='?'){ e.preventDefault(); return $('#menu').togglePopover(); }
+  const rows = [...document.querySelectorAll('#list .row')], ids = rows.map(r => r.dataset.id);
+  const i = S.open ? ids.indexOf(S.open) : rows.indexOf(document.activeElement.closest?.('#list .row'));
+  const go = j => { const r = rows[j]; if (!r) return; S.open ? openSheet(r.dataset.id) : r.querySelector('.rm').focus(); r.scrollIntoView({block:'nearest'}); };
+  const inSheet = sel => $('#sheet').querySelector(sel)?.click();
+  if (e.key==='j' || e.key==='k'){ e.preventDefault(); go(i<0 ? 0 : Math.max(0, Math.min(rows.length-1, i + (e.key==='j'?1:-1)))); }
+  else if (e.key==='n'){
+    const need = rows.map((r, j) => ['need','error'].includes(r.dataset.v) ? j : -1).filter(j => j>=0);
+    const j = need.find(j => j>i) ?? need[0];
+    if (j===undefined) return toast('Ingen trenger deg');
+    S.open ? openSheet(ids[j]) : go(j);
   }
+  else if (S.open && e.key==='a') inSheet('[data-act="archive"],[data-act="unarchive"]');
+  else if (S.open && e.key==='r') inSheet('[data-act="resume"]');
+  else if (S.open && e.key==='c') inSheet('[data-act="copy"]');
+  else if (e.key==='a' && i>=0) rows[i].querySelector('.ib')?.click();
 });
 </script>
 </body>
