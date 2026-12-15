@@ -64,10 +64,13 @@ h1,.sh-task{text-wrap:balance}
 .gh .bulk:hover{color:var(--ink)}
 .group.attn{background:var(--attn);border-radius:18px;padding:12px 12px 8px;margin:0 -12px 32px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--need) 22%,transparent)}
 .group.attn .gh h2{color:var(--ink)}
-.group.attn .row:hover{background:color-mix(in srgb,var(--need) 8%,var(--surface))}
+@media (hover:hover){
+  .row:hover{background:var(--surface)}
+  .group.attn .row:hover{background:color-mix(in srgb,var(--need) 8%,var(--surface))}
+}
+.row:active{background:var(--surface)}
 
 .row{display:grid;grid-template-columns:1fr 46px;align-items:center;margin:0 -12px;border-radius:12px;transition:background .15s}
-.row:hover{background:var(--surface)}
 .row.changed{animation:changed 1.6s ease-out}
 @keyframes changed{from{background:color-mix(in srgb,var(--c) 16%,var(--bg))}}
 .rm{display:grid;grid-template-columns:22px 1fr auto;column-gap:12px;align-items:baseline;text-align:left;padding:11px 12px;min-width:0;border-radius:12px}
@@ -154,7 +157,7 @@ details.extra summary:hover{color:var(--ink)}
 .log time{color:var(--faint);font-variant-numeric:tabular-nums}
 .files{margin:0;padding-left:18px;color:var(--muted);font-size:14.5px;word-break:break-all}
 
-.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:16px;
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:16px;width:max-content;max-width:calc(100vw - 32px);
   background:var(--ink);color:var(--bg);padding:6px 8px 6px 16px;min-height:44px;border-radius:12px;z-index:30;font-size:15px;
   box-shadow:0 6px 24px rgb(0 0 0 / .2);animation:toastin .22s var(--ease)}
 .toast button{font-weight:650;padding:0 10px;min-height:36px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
