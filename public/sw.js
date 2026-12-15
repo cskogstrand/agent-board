@@ -1,6 +1,6 @@
 // Service worker: gjør appen installerbar og viser et skall selv om Macen er utilgjengelig.
 // Live-data (/events, /api) går alltid rett til serveren og lagres aldri.
-const CACHE = 'agent-board-v17';
+const CACHE = 'agent-board-v18';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/fonts/schibsted-grotesk-latin-wght-normal.woff2', '/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -36,9 +36,12 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch {}
-  e.waitUntil(self.registration.showNotification(d.title || 'Agent Board', {
+  // Tallet på app-ikonet. Feiler det, skal varselet likevel vises.
+  const badge = Number.isInteger(d.badge) && 'setAppBadge' in navigator
+    ? (d.badge ? navigator.setAppBadge(d.badge) : navigator.clearAppBadge()).catch(() => {}) : null;
+  e.waitUntil(Promise.all([badge, self.registration.showNotification(d.title || 'Agent Board', {
     body: d.body || '', tag: d.tag || d.id || 'agent-board', renotify: true, data: { id: d.id }, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
-  }));
+  })]));
 });
 
 // Trykk på et varsel: åpne appen og agenten det gjelder.

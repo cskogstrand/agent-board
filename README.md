@@ -77,6 +77,8 @@ Trykker du på et kort, får du opp oppgaven, planen (todo-listen), Claudes sist
 
 Trykk «Varsle meg når en agent trenger meg» nederst på siden. Macen sender da push-varsler (Web Push) når en agent trenger deg, blir ferdig, eller når noe feiler, også når appen på mobilen er lukket. «Send testvarsel» sjekker at det virker.
 
+Tallet på app-ikonet viser hvor mange tråder som trenger deg, samme tall som i overskriften. Det følger med når appen er åpen og oppdateres av hvert varsel når den er lukket. Svarer du fra Macen, går tallet på mobilen ned ved neste varsel eller når du åpner appen: iOS tillater ikke push uten et synlig varsel.
+
 - **iPhone:** krever iOS 16.4 eller nyere, HTTPS (`agent-board up`) og at appen er lagt på Hjem-skjermen og åpnet derfra. Slå på varsler for appen i Innstillinger.
 - Macen må ha internett: varslene går via Apples eller Googles push-tjeneste. Innholdet er kryptert.
 - Nøkkelparet ligger i `~/agent-status/.vapid.json` og abonnementene i `~/agent-status/.push.json`. Sletter du nøkkelfila, må varsler slås på igjen på hver enhet.

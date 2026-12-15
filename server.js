@@ -16,6 +16,7 @@ const { execFile } = require('child_process');
 const { DIR, ensureDir, append, oneLine, systemPrompt, threadRoot, subagentDesc } = require('./lib/common');
 const { MAX_BODY, parseEvents } = require('./lib/ingest');
 const { applyPlan } = require('./lib/plan');
+const { needCount } = require('./lib/count');
 
 const args = process.argv.slice(2);
 
@@ -173,7 +174,7 @@ function notify(a) {
   else if (a.status === 'done') { what = 'ferdig'; body = a.lastMessage || a.task || ''; }
   else return;
   // tag = trådens rot: et nytt varsel i samme tråd erstatter det forrige. id = agenten som trenger deg.
-  push.send({ title: `${who.name}: ${what}`, body: oneLine(body, 160), id: who.id, tag: threadRoot(who, find).id }).catch(() => {});
+  push.send({ title: `${who.name}: ${what}`, body: oneLine(body, 160), id: who.id, tag: threadRoot(who, find).id, badge: needCount(agents, shelf) }).catch(() => {});
 }
 
 function readFile(name, live) {
@@ -408,7 +409,7 @@ function handle(req, res) {
     return postJson(req, res, (b) => { push.unsubscribe(b.endpoint); send(res, 200, { ok: true }); });
   }
   if (req.method === 'POST' && url.pathname === '/api/push/test') {
-    return postJson(req, res, () => push.send({ title: 'Agent Board', body: 'Varsler virker.', id: '' })
+    return postJson(req, res, () => push.send({ title: 'Agent Board', body: 'Varsler virker.', id: '', badge: needCount(agents, shelf) })
       .then((codes) => send(res, 200, { ok: codes.some((c) => c >= 200 && c < 300), codes })));
   }
   if (req.method === 'POST' && url.pathname === '/api/update/check') {
