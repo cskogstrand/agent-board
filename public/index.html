@@ -46,6 +46,11 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .live{display:flex;align-items:center;gap:7px}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--error)}
 .live.on i{background:var(--done)}
+.pill{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--working);color:var(--bg);font-weight:600;font-size:14px;white-space:nowrap}
+.pill:hover{opacity:.88}
+.pill[disabled]{opacity:.6;cursor:progress}
+.ver{margin:8px 0 0}
+@media (max-width:520px){.top{flex-wrap:wrap}#upd:not(:empty){order:5;flex-basis:100%}}
 .theme{display:flex;background:var(--surface);border-radius:12px;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
 .theme button{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;color:var(--faint);transition:color .15s,background .15s}
 .theme button:hover{color:var(--ink)}
@@ -170,6 +175,7 @@ details.extra summary:hover{color:var(--ink)}
 <div class="wrap">
   <div class="top">
     <span class="brand">Agenter</span>
+    <span id="upd"></span>
     <span class="live" id="live" role="status"><i></i><span>Kobler til…</span></span>
     <div class="theme" id="theme" role="radiogroup" aria-label="Fargetema"></div>
   </div>
@@ -181,7 +187,8 @@ details.extra summary:hover{color:var(--ink)}
 <aside id="sheet" aria-modal="true" role="dialog" aria-labelledby="sh-name" inert></aside>
 
 <script>
-const S = { agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, showOlder:false, changed:new Set() };
+const PAGE_VERSION = '__VERSION__'; // settes av serveren
+const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, showOlder:false, changed:new Set() };
 const HIST_H = 12;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -343,9 +350,37 @@ function render(){
   $('#foot').innerHTML = (notifSupported()
       ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? ` · <button data-act="testpush">Send testvarsel</button>` : ''}`
       : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p>` : '')
+    + `<p class="ver">Agent Board v${esc(PAGE_VERSION)}${S.update?.canUpdate ? ` · <button data-act="check">Se etter oppdatering</button>` : ''}</p>`
     + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> flytter, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>Esc</kbd> lukker</p>`;
   S.changed.clear();
+  renderUpdate();
   if (S.open) renderSheet();
+}
+
+// ---------- versjon ----------
+// To tilfeller: serveren kjører en nyere versjon enn denne siden (last inn på nytt),
+// eller GitHub har en nyere versjon enn serveren (oppdater).
+function renderUpdate(){
+  const u = S.update;
+  let html = '';
+  if (S.updating) html = `<button class="pill" disabled>Oppdaterer…</button>`;
+  else if (u && u.version !== PAGE_VERSION) html = `<button class="pill" data-act="reload">Last inn v${esc(u.version)}</button>`;
+  else if (u?.available) html = `<button class="pill" data-act="update" title="Henter v${esc(u.latest)} fra GitHub og starter serveren på nytt">Oppdater til v${esc(u.latest)}</button>`;
+  if ($('#upd').innerHTML !== html) $('#upd').innerHTML = html;
+}
+async function runUpdate(){
+  S.updating = true; renderUpdate();
+  const r = await post('/api/update', {});
+  if (!r.ok){ S.updating = false; renderUpdate(); return toast(r.error || 'Oppdateringen feilet'); }
+  toast(`Oppdatert til v${r.version}. Starter på nytt…`);
+  // Ny side lastes når den nye serveren svarer (se snapshot i connect()).
+  setTimeout(() => { if (S.updating){ S.updating = false; renderUpdate(); toast('Serveren startet ikke igjen. Se ~/agent-status/.server.log'); } }, 30000);
+}
+async function checkUpdate(){
+  const u = await post('/api/update/check', {});
+  if (u.error && !u.latest) return toast('Fikk ikke sjekket: ' + u.error);
+  S.update = u; render();
+  toast(u.available ? `v${u.latest} er tilgjengelig` : 'Du har nyeste versjon');
 }
 
 // ---------- detaljer ----------
@@ -513,7 +548,8 @@ function connect(){
     lastMsg = Date.now();
     const msg = JSON.parse(m.data);
     if (msg.type==='snapshot'){
-      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf;
+      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf; S.update = msg.update || null;
+      if (S.updating && S.update && S.update.version !== PAGE_VERSION) return location.reload();
       render(); openFromHash();
     } else if (msg.type==='agent'){
       const prev = S.agents.get(msg.agent.id);
@@ -521,6 +557,8 @@ function connect(){
       if (prev && view(prev)!==view(msg.agent)) S.changed.add(msg.agent.id);
       maybeNotify(prev, msg.agent);
       schedule();
+    } else if (msg.type==='update'){
+      S.update = msg.update; render();
     } else if (msg.type==='shelf'){
       S.shelf = msg.shelf; schedule();
     } else if (msg.type==='remove'){
@@ -543,6 +581,9 @@ document.addEventListener('click', async e => {
     if (k==='older'){ S.showOlder = !S.showOlder; render(); }
     if (k==='notif') toggleNotif();
     if (k==='testpush') testPush();
+    if (k==='update') runUpdate();
+    if (k==='check') checkUpdate();
+    if (k==='reload') location.reload();
     if (k==='theme') applyTheme(act.dataset.theme);
     if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet(); setArchived([act.dataset.id], k==='archive'); }
     if (k==='archive-done'){

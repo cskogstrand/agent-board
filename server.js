@@ -43,6 +43,7 @@ const FEED_MAX = 400;
 
 ensureDir();
 const push = require('./lib/push').create(DIR);
+const updater = require('./lib/update').create();
 
 // Tilgangsnøkkel for tilgang utenfra (mobil). Lagres så lenken på mobilen fortsetter å virke.
 const TOKEN_FILE = path.join(DIR, '.token');
@@ -308,12 +309,12 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-    return fs.readFile(INDEX, (e, b) => (e ? send(res, 500, String(e)) : send(res, 200, b, 'text/html; charset=utf-8')));
+    return fs.readFile(INDEX, 'utf8', (e, b) => (e ? send(res, 500, String(e)) : send(res, 200, b.replace('__VERSION__', updater.state().version), 'text/html; charset=utf-8')));
   }
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 2000\n\n');
-    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, update: updater.state(), dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
@@ -332,6 +333,14 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/push/test') {
     return postJson(req, res, () => push.send({ title: 'Agent Board', body: 'Varsler virker.', id: '' })
       .then((codes) => send(res, 200, { ok: codes.some((c) => c >= 200 && c < 300), codes })));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/update/check') {
+    return postJson(req, res, () => checkUpdate().then((u) => send(res, 200, u)));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/update') {
+    return postJson(req, res, () => updater.update().then(
+      (v) => { send(res, 200, { ok: true, version: v }); restart(); },
+      (e) => send(res, 409, { error: e.message })));
   }
   if (req.method === 'POST' && url.pathname === '/api/archive') {
     return postJson(req, res, (b) => {
@@ -358,9 +367,43 @@ if (TS) {
 } else if (LAN) hosts = ['0.0.0.0'];
 
 let pendingListen = hosts.length;
+const servers = [];
 for (const h of hosts) {
   const srv = h === hosts[0] ? server : http.createServer(server.listeners('request')[0]);
+  servers.push(srv);
+  let tries = 0;
+  // Ved omstart etter oppdatering kan den gamle prosessen holde porten et øyeblikk til.
+  srv.on('error', (e) => {
+    if (e.code !== 'EADDRINUSE' || ++tries > 20) throw e;
+    setTimeout(() => srv.listen(PORT, h), 250);
+  });
   srv.listen(PORT, h, () => { if (--pendingListen === 0) ready(); });
+}
+
+// ---------- versjon og oppdatering ----------
+async function checkUpdate() {
+  const before = JSON.stringify(updater.state());
+  await updater.check();
+  const u = updater.state();
+  if (JSON.stringify(u) !== before) broadcast({ type: 'update', update: u });
+  return u;
+}
+setTimeout(checkUpdate, 5000);
+setInterval(checkUpdate, 6 * 3600e3);
+
+// Start en ny prosess med den nye koden og avslutt denne. Den nye skriver til samme logg og overtar pid-fila,
+// så «agent-board down» fortsatt stopper den.
+function restart() {
+  console.log('Oppdatert. Starter på nytt…');
+  setTimeout(() => {
+    for (const srv of servers) { srv.close(); srv.closeAllConnections(); }
+    const child = require('child_process').spawn(process.execPath, [__filename, ...args.filter((a) => a !== '--open')], {
+      detached: true, stdio: ['ignore', 'inherit', 'inherit'], env: process.env,
+    });
+    child.unref();
+    try { fs.writeFileSync(path.join(DIR, '.server.pid'), String(child.pid)); } catch {}
+    process.exit(0);
+  }, 300);
 }
 function ready() {
   console.log(`Agent Board følger ${DIR}`);

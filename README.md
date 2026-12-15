@@ -64,6 +64,13 @@ Trykk «Varsle meg når en agent trenger meg» nederst på siden. Macen sender d
 - Nøkkelparet ligger i `~/agent-status/.vapid.json` og abonnementene i `~/agent-status/.push.json`. Sletter du nøkkelfila, må varsler slås på igjen på hver enhet.
 - Uten HTTPS varsler siden bare mens den er åpen.
 
+## Versjon og oppdatering
+
+Versjonen står nederst på siden. Serveren sjekker GitHub ved oppstart og hver 6. time (eller når du trykker «Se etter oppdatering»). Finnes en nyere versjon, dukker «Oppdater til vX» opp øverst. Knappen kjører `git pull --ff-only` i agent-board-mappen, starter serveren på nytt og laster inn siden igjen, også fra mobilen.
+
+- Krever at agent-board er klonet med git. Har du lokale endringer i mappen, nektes oppdateringen.
+- Etter omstart kjører serveren i bakgrunnen og logger til `~/agent-status/.server.log`, også om du startet den i forgrunnen. Stopp den med `agent-board down`.
+
 ## Script og CI som agenten kjører
 
 ```bash
