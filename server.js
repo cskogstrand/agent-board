@@ -106,6 +106,7 @@ function apply(fileId, ev, live) {
   if (Array.isArray(ev.todos)) a.todos = ev.todos;
   if (ev.file && !a.files.includes(ev.file)) { a.files.push(ev.file); if (a.files.length > 40) a.files.shift(); }
   if (ev.last_message) a.lastMessage = ev.last_message;
+  if (ev.git) a.git = ev.git;
   if (ev.exit_code !== undefined) a.exitCode = ev.exit_code;
   if (ev.status === 'error') a.errors++;
   const slim = { ts: ev.ts, status: ev.status, step: ev.step || (ev.task ? 'Ny oppgave: ' + ev.task : ''), kind: ev.kind };

@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt, subagentDesc } = require('../lib/common');
+const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt, subagentDesc, gitStatus } = require('../lib/common');
 
 let buf = '';
 setTimeout(() => process.exit(0), 3000).unref();
@@ -150,5 +150,7 @@ function handle(h) {
       forgetSession(h.cwd, sid);
       break;
   }
+  // Git-status etter hver tur (ikke for subagenter: samme mappe, og Stop for dem heter SubagentStop).
+  if (ev && ['Stop', 'SessionEnd'].includes(h.hook_event_name)) ev.git = gitStatus(h.cwd);
   if (ev) append(sid, Object.assign(base, ev));
 }
