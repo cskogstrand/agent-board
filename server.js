@@ -13,7 +13,8 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const { DIR, ensureDir, oneLine, systemPrompt, threadRoot, subagentDesc } = require('./lib/common');
+const { DIR, ensureDir, append, oneLine, systemPrompt, threadRoot, subagentDesc } = require('./lib/common');
+const { MAX_BODY, parseEvents } = require('./lib/ingest');
 
 const args = process.argv.slice(2);
 
@@ -237,8 +238,37 @@ function cookieToken(req) {
 }
 function authorized(req, url) {
   if (isLocal(req) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return true;
-  const t = url.searchParams.get('token') || cookieToken(req) || req.headers['x-token'];
-  return !!t && t.length === TOKEN.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(TOKEN));
+  return sameToken(url.searchParams.get('token') || cookieToken(req) || req.headers['x-token'], TOKEN);
+}
+// Hasher først: timingSafeEqual kaster når lengdene er ulike.
+function sameToken(given, want) {
+  const h = (s) => crypto.createHash('sha256').update(s).digest();
+  return !!given && !!want && crypto.timingSafeEqual(h(given), h(want));
+}
+
+// ---------- hendelser fra andre maskiner ----------
+// Egen nøkkel: en maskin som bare skal rapportere, får ikke lese boardet, og omvendt.
+const INGEST_TOKEN = process.env.AGENT_BOARD_INGEST_TOKEN || '';
+function ingest(req, res) {
+  const refuse = (code, error) => { res.setHeader('Connection', 'close'); send(res, code, { error }); req.resume(); };
+  if (!INGEST_TOKEN) return refuse(404, 'Mottak av hendelser er ikke slått på (AGENT_BOARD_INGEST_TOKEN)');
+  const m = /^Bearer (.+)$/i.exec(req.headers.authorization || '');
+  if (!sameToken(m && m[1], INGEST_TOKEN)) return refuse(401, 'Ugyldig nøkkel');
+  const chunks = [];
+  let size = 0;
+  req.on('data', (d) => {
+    if (size > MAX_BODY) return;
+    size += d.length;
+    if (size > MAX_BODY) { chunks.length = 0; refuse(413, 'For stor forespørsel'); } else chunks.push(d);
+  });
+  req.on('end', () => {
+    if (size > MAX_BODY) return;
+    const r = parseEvents(Buffer.concat(chunks).toString('utf8'));
+    if (r.error) return send(res, 400, { error: r.error });
+    // Samme vei som hooken lokalt: fila i statusmappen. fs.watch tar resten.
+    try { for (const ev of r.events) append(ev.agent_id || ev.session_id, ev); } catch (e) { console.error(e); return send(res, 500, { error: 'Kunne ikke lagre' }); }
+    send(res, 200, { ok: true, count: r.events.length, ignored: r.ignored });
+  });
 }
 
 // ---------- fortsett økt i Terminal på Macen ----------
@@ -317,7 +347,12 @@ function send(res, code, body, type) {
 }
 
 const server = http.createServer((req, res) => {
+  // En ødelagt adresse eller cookie skal gi 400, ikke felle serveren.
+  try { handle(req, res); } catch (e) { if (res.headersSent) res.destroy(); else send(res, 400, { error: 'Ugyldig forespørsel' }); }
+});
+function handle(req, res) {
   const url = new URL(req.url, 'http://x');
+  if (req.method === 'POST' && url.pathname === '/api/events') return ingest(req, res);
   if (req.method === 'GET' && PUBLIC_FILES[url.pathname]) {
     const [f, type] = PUBLIC_FILES[url.pathname];
     return fs.readFile(path.join(PUB, f), (e, b) => {
@@ -387,7 +422,7 @@ const server = http.createServer((req, res) => {
     });
   }
   send(res, 404, { error: 'Ikke funnet' });
-});
+}
 
 const isTs = (ip) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip);
 const ipv4 = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
