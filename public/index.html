@@ -73,6 +73,33 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .seg button:hover{color:var(--ink)}
 .seg button[aria-checked=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 14%,transparent)}
 .proj{color:var(--faint);font-weight:450}
+/* søk */
+.find{margin:8px 0 0}
+.find input{width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:0;border-radius:12px;padding:0 14px;box-shadow:inset 0 0 0 1px var(--line);outline-offset:2px}
+.find input::placeholder{color:var(--faint)}
+.find input:focus-visible{outline:2px solid var(--working)}
+#menu .foot{font-size:14px;margin-top:4px}
+#menu .foot .link{padding:0;min-height:0;font-size:14px}
+/* git og tid */
+.git{grid-column:2 / 4;font-size:14px;color:var(--need);margin-top:2px}
+.sh-git{display:flex;align-items:center;gap:7px;margin-top:6px;color:var(--muted);font-size:15px;flex-wrap:wrap}
+.sh-git svg.i{width:16px;height:16px;color:var(--faint)}
+.sh-git .warn{color:var(--need)}
+/* tett visning: én linje per agent på brede skjermer */
+body.dense .headline{margin:20px 0 18px}
+body.dense .headline h1{font-size:clamp(26px,5vw,36px)}
+body.dense .group{margin-bottom:18px}
+body.dense .rm{padding:6px 12px}
+body.dense .name{font-size:15.5px}
+body.dense .what{font-size:14.5px}
+@media (min-width:701px){
+  body.dense .rm{grid-template-columns:22px minmax(0,1.3fr) minmax(0,1.4fr) auto;align-items:center}
+  body.dense .mark{grid-row:auto}
+  body.dense .name{grid-column:2;grid-row:1}
+  body.dense .what{grid-column:3;grid-row:1;white-space:nowrap;display:block}
+  body.dense .when{grid-column:4;grid-row:1}
+  body.dense .subs,body.dense .git{grid-column:2 / 5}
+}
 .theme{display:flex;background:var(--surface);border-radius:12px;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
 .theme button{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;color:var(--faint);transition:color .15s,background .15s}
 .theme button:hover{color:var(--ink)}
@@ -237,7 +264,7 @@ details.extra summary:hover{color:var(--ink)}
 /* Animate.css v4.1.1 (utdrag): headShake. Redusert bevegelse slås av av regelen under. */
 :root{--animate-duration:1s}
 .animate__animated{animation-duration:var(--animate-duration);animation-fill-mode:both}
-@keyframes headShake{0%{transform:translateX(0)}6.5%{transform:translateX(-6px) rotateY(-9deg)}18.5%{transform:translateX(5px) rotateY(7deg)}31.5%{transform:translateX(-3px) rotateY(-5deg)}43.5%{transform:translateX(2px) rotateY(3deg)}50%{transform:translateX(0)}}
+@keyframes headShake{0%{transform:perspective(400px) translateX(0)}6.5%{transform:perspective(400px) translateX(-6px) rotateY(-9deg)}18.5%{transform:perspective(400px) translateX(5px) rotateY(7deg)}31.5%{transform:perspective(400px) translateX(-3px) rotateY(-5deg)}43.5%{transform:perspective(400px) translateX(2px) rotateY(3deg)}50%{transform:perspective(400px) translateX(0)}}
 .animate__headShake{animation-timing-function:ease-in-out;animation-name:headShake;animation-duration:.8s}
 
 /* Redusert bevegelse: ingen flytting, men fargeblink og overtoninger blir. */
@@ -257,9 +284,11 @@ details.extra summary:hover{color:var(--ink)}
     <span class="brand">Agenter</span>
     <span id="upd"></span>
     <span class="live" id="live" role="status"><i></i><span>Kobler til…</span></span>
+    <button class="ib" data-act="find" aria-label="Søk (/)" title="Søk (/)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <button class="ib" id="arch-btn" data-act="archive-open" hidden></button>
     <button class="ib" popovertarget="menu" aria-label="Meny" title="Meny"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
+  <div class="find" id="find" hidden><input id="q" type="search" placeholder="Søk i navn, prosjekt, oppgave og svar" aria-label="Søk i agentene" autocomplete="off" spellcheck="false"></div>
   <div class="headline" id="headline"></div>
   <main id="list"></main>
 </div>
@@ -276,7 +305,7 @@ const PAGE_VERSION = '__VERSION__'; // settes av serveren
 const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Map(), bar:{} };
 const HIST_H = 12;
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
-S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name');
+S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name'); S.density = pref('ab_density', 'comfy'); S.q = '';
 // Samtalenavnet hvis Claude Code har et, ellers første oppgave i økta, ellers prosjektet.
 // shortcut: serveren husker bare de 6 siste oppgavene, så navnet på en lang, navnløs økt kan skifte; gi økta et navn for å låse det.
 const firstTask = a => a.source==='claude-code' && a.tasks?.length ? a.tasks[a.tasks.length-1].text : '';
@@ -298,6 +327,7 @@ const ICON = {
   archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
   restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  branch:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-12 8"/>',
   todo:'<circle cx="12" cy="12" r="7"/>',
   chev:'<path d="M9 6l6 6-6 6"/>',
   close:'<path d="M6 6l12 12M18 6L6 18"/>',
@@ -407,6 +437,21 @@ function when(a, v){
   if (stalled(a)) return {txt:`stille i ${ago(a.updated)}`, warn:true};
   return {txt: ago(a.updated)};
 }
+// Varighet: hvor lenge oppgaven har tatt (til den ble ferdig, eller til nå).
+function dur(ms){
+  const m = Math.round(ms/60e3);
+  return m < 1 ? 'under 1 min' : m < 60 ? `${m} min` : `${Math.floor(m/60)} t ${m%60} min`;
+}
+// Git-status fra hooken etter hver tur: {branch, upstream, ahead, behind, dirty}.
+function gitBits(g){
+  if (!g || !g.branch) return null;
+  const bits = [];
+  if (g.dirty) bits.push(`${g.dirty} fil${g.dirty>1?'er':''} ikke committet`);
+  if (g.ahead) bits.push(`${g.ahead} commit${g.ahead>1?'s':''} ikke pushet`);
+  else if (!g.upstream) bits.push('ikke pushet');
+  if (g.behind) bits.push(`${g.behind} bak`);
+  return bits;
+}
 function progress(a){
   const td = a.todos || [];
   if (!td.length || view(a)!=='working') return '';
@@ -432,9 +477,13 @@ function rowHTML(a, opt={}){
       <span class="name">${esc(lb)}${proj?`<span class="proj"> · ${esc(proj)}</span>`:''}</span>
       <span class="when${w.warn?' warn':''}">${esc(w.txt)}</span>
       <span class="what">${p?`<span class="prog">${p}</span>&ensp;`:''}${esc(line(a, v))}</span>
-      ${subLine(a)}
+      ${subLine(a)}${gitLine(a, v)}
     </button>${btn}
   </div>${opt.kid ? '' : treeHTML(a)}`;
+}
+function gitLine(a, v){
+  const b = ['done','idle'].includes(v) && gitBits(a.git);
+  return b && b.length ? `<span class="git">${esc(b.join(' · '))}</span>` : '';
 }
 function subLine(a){
   const r = running(a);
@@ -463,6 +512,11 @@ function render(){
   const order = S.sort==='name' ? byName : recent;
   g.need.sort(S.sort==='name' ? byName : (x,y)=>t(x.statusSince)-t(y.statusSince)); // lengst ventende først
   g.working.sort(order); g.done.sort(order); g.old.sort(order);
+  // Søk: en tråd vises hvis økta eller en av undersesjonene treffer.
+  const q = S.q.trim().toLowerCase();
+  const hit = a => [label(a), a.project, a.task, a.step, String(a.lastMessage||'').slice(0,400)].some(x => String(x||'').toLowerCase().includes(q)) || shown(a).some(hit);
+  if (q) for (const k of ['need','working','done']) g[k] = g[k].filter(hit);
+  document.body.classList.toggle('dense', S.density==='dense');
 
   // Overskriften svarer på spørsmålet.
   // Tellingen gjelder hver tråd (økt med undersesjoner), som gruppene.
@@ -474,6 +528,7 @@ function render(){
   else if (w){ h1 = w===1 ? '1 agent jobber.' : `${w} agenter jobber.`; sub = d ? `${d} er ferdig${d>1?'e':''}. Ingen trenger deg.` : 'Ingen trenger deg.'; }
   else if (d){ h1 = 'Alle er ferdige.'; sub = 'Ingen jobber akkurat nå.'; }
   else { h1 = 'Alt er stille.'; sub = ''; }
+  if (q){ const vis = top.filter(a => !isHidden(a)).length, nhit = g.need.length + g.working.length + g.done.length; sub = `søket viser ${nhit} av ${vis} tråd${vis===1?'':'er'}`; }
   const head = `<h1>${h1}</h1>${sub?`<p>${sub.charAt(0).toUpperCase()+sub.slice(1)}${sub.endsWith('.')?'':'.'}</p>`:''}`;
   if ($('#headline').innerHTML !== head){
     const was = $('#headline h1')?.textContent;
@@ -507,6 +562,7 @@ function render(){
   ab.hidden = !g.old.length;
   ab.innerHTML = `${icon('archive')}${g.old.length}`;
   ab.ariaLabel = ab.title = `Arkiv, ${g.old.length} agent${g.old.length===1?'':'er'}`;
+  if (q && !g.need.length && !g.working.length && !g.done.length) html = `<p class="empty">Ingen agenter passer til «${esc(S.q.trim())}». <button class="link" data-act="find-clear">Tøm søket</button></p>`;
   if (!top.length) html = `<p class="empty">Start en Claude Code-økt, så dukker den opp her. Script og CI legger du til med <code>agent-status run</code>.</p>`;
   // Behold tastaturfokus når lista tegnes på nytt (skjer hvert 20. sekund).
   const f = document.activeElement, inList = f && $('#list').contains(f);
@@ -514,12 +570,20 @@ function render(){
   const fsel = inList && (f.classList.contains('ib') ? '.ib' : f.classList.contains('rm') ? '.rm' : `[data-act="${f.dataset.act}"]`);
   // FLIP: rader som bytter plass glir fra gammel til ny plass i stedet for å hoppe.
   // Rader som ikke sto der før (ny agent, hentet fram, angret), glir inn. Ingenting animeres ved første tegning.
+  // Gruppene (bakgrunn og overskrift) glir også, og radene inni trekker fra gruppens bevegelse.
   const before = new Map([...$('#list').querySelectorAll('.row[data-id]')].map(r => [r.dataset.id, r.getBoundingClientRect().top]));
+  const gkey = sec => sec.querySelector('.gh h2')?.textContent;
+  const gbefore = new Map([...$('#list').querySelectorAll('section.group')].map(x => [gkey(x), x.getBoundingClientRect().top]));
   $('#list').innerHTML = html;
   const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-move');
+  const gdy = new Map();
+  for (const x of still() ? [] : $('#list').querySelectorAll('section.group')){
+    const y = gbefore.get(gkey(x)), d = y === undefined ? 0 : y - x.getBoundingClientRect().top;
+    if (Math.abs(d) > 1){ gdy.set(x, d); x.animate([{transform:`translateY(${d}px)`}, {transform:'none'}], {duration:300, easing:ease}); }
+  }
   let k = 0;
   for (const r of before.size ? $('#list').querySelectorAll('.row[data-id]') : []){
-    const y = before.get(r.dataset.id), dy = y - r.getBoundingClientRect().top;
+    const y = before.get(r.dataset.id), dy = y - r.getBoundingClientRect().top - (gdy.get(r.closest('section.group')) || 0);
     if (y === undefined) r.animate(still() ? [{opacity:0},{opacity:1}] : [{opacity:0, transform:'translateY(10px) scale(.98)'},{opacity:1, transform:'none'}], {duration:320, delay:40*k++, easing:EASE, fill:'backwards'});
     else if (!still() && Math.abs(dy) > 1) r.animate([{transform:`translateY(${dy}px)`}, {transform:'none'}], {duration:300, easing:ease});
   }
@@ -529,12 +593,12 @@ function render(){
   const menu = seg('group', 'Grupper etter', [['status','Status'],['project','Prosjekt']])
     + (S.group==='project' ? seg('gsort', 'Sorter grupper', [['name','Navn'],['started','Først startet']]) : '')
     + seg('sort', 'Sorter etter', [['recent','Siste endring'],['name','Navn']])
+    + seg('density', 'Visning', [['comfy','Luftig'],['dense','Tett']])
     + '<div class="sep"></div>' + (notifSupported()
       ? `<button class="mi" data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? `<button class="mi" data-act="testpush">Send testvarsel</button>` : ''}<div class="sep"></div>`
       : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p><div class="sep"></div>` : '')
-    + (S.update?.canUpdate ? `<button class="mi" data-act="check">Se etter oppdatering</button>` : '')
-    + `<p>Agent Board v${esc(PAGE_VERSION)}</p>`
-    + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> neste og forrige, <kbd>n</kbd> neste som trenger deg, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>r</kbd> fortsetter i Terminal, <kbd>c</kbd> kopierer kommandoen, <kbd>Esc</kbd> lukker, <kbd>?</kbd> denne menyen</p>`;
+    + `<p class="foot">Agent Board v${esc(PAGE_VERSION)}${S.update?.canUpdate ? ` · <button class="link" data-act="check">Se etter oppdatering</button>` : ''}</p>`
+    + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> neste og forrige, <kbd>n</kbd> neste som trenger deg, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>r</kbd> fortsetter i Terminal, <kbd>c</kbd> kopierer kommandoen, <kbd>/</kbd> søker, <kbd>Esc</kbd> lukker, <kbd>?</kbd> denne menyen</p>`;
   // Tegn bare på nytt ved endring, så fokus i en åpen meny ikke forsvinner hvert 20. sekund.
   if ($('#menu-body').innerHTML !== menu) $('#menu-body').innerHTML = menu;
   for (const [id, ts] of S.changed) if (Date.now()-ts > 1600) S.changed.delete(id);
@@ -616,7 +680,9 @@ function renderSheet(){
     <div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
     ${projOf(a)?`<p class="sh-proj">${esc(a.project)}</p>`:''}${parentOf(a)?`<button class="from" data-act="open" data-id="${esc(parentOf(a).id)}">Startet fra ${esc(label(parentOf(a)))}</button>`:''}<h2 class="sh-name" id="sh-name" tabindex="-1">${esc(label(a))}</h2>
     <div class="sh-status">${mark(v, v==='working')}<span title="${clock(failed ? failed.updated : (a.statusSince||a.updated))}">${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${ago(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
-    ${a.task?`<button class="sh-task${S.full===a.id?' full':''}" data-act="task" aria-expanded="${S.full===a.id}" title="Vis hele oppgaven">${esc(a.task)}</button>`:''}
+    ${a.taskStarted && isCC?`<div class="sh-git">Oppgaven ${['working','need'].includes(v)?'har tatt':'tok'} ${dur((['working','need'].includes(v) ? Date.now() : t(a.statusSince)) - t(a.taskStarted))}</div>`:''}
+    ${gitBits(a.git)?`<div class="sh-git">${icon('branch')}<span>${esc(a.git.branch)}</span>${gitBits(a.git).length?gitBits(a.git).map(b=>`<span class="warn">· ${esc(b)}</span>`).join(''):'<span>· alt er pushet</span>'}</div>`:''}
+    ${a.task?`<button class="sh-task${S.full===a.id?' full':''}" data-act="task" aria-expanded="${S.full===a.id}">${esc(a.task)}</button>${a.task.length>260?`<button class="link" data-act="task">${S.full===a.id?'Vis mindre':'Vis hele oppgaven'}</button>`:''}`:''}
 
     ${showNow && nowText?`<div class="block"><h3>Akkurat nå</h3><div class="now">${esc(nowText)} <span>· ${ago(a.updated)}</span></div></div>`:''}
     ${failed && failed.detail?`<div class="block"><h3>Utdata fra ${esc(failed.name)}</h3><pre class="out">${esc(failed.detail)}</pre></div>`:''}
@@ -681,6 +747,14 @@ function log(a){
 function closeSheet(){ if (history.state?.sheet) history.back(); else dropSheet(); }
 addEventListener('popstate', dropSheet);
 function shq(s){ return "'" + String(s).replace(/'/g,"'\\''") + "'"; }
+// Utklippstavlen krever sikker tilkobling; uten den prøves den gamle måten med et skjult tekstfelt.
+async function copyText(s){
+  try { await navigator.clipboard.writeText(s); return true; } catch {}
+  const ta = Object.assign(document.createElement('textarea'), {value:s}); ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok;
+}
+function openFind(){ $('#find').hidden = false; $('#q').focus(); $('#q').select(); }
+function closeFind(){ $('#q').value = ''; S.q = ''; $('#find').hidden = true; render(); }
 function toast(msg, undo){
   document.querySelectorAll('.toast').forEach(x=>x.remove());
   const d=document.createElement('div'); d.className='toast'; d.setAttribute('role','status'); d.textContent=msg;
@@ -811,9 +885,12 @@ document.addEventListener('click', async e => {
   if (act){
     const a = S.agents.get(S.open), k = act.dataset.act;
     if (k==='close') closeSheet();
-    if (k==='task'){ S.full = S.full===S.open ? null : S.open; act.classList.toggle('full'); act.ariaExpanded = String(S.full===S.open); }
+    if (k==='task'){ S.full = S.full===S.open ? null : S.open; $('#sheet').dataset.sig = ''; renderSheet(); }
+    if (k==='find') openFind();
+    if (k==='find-clear'){ $('#q').value = ''; S.q = ''; render(); }
     if (k==='open') openSheet(act.dataset.id);
     if (k==='archive-open') openSheet('archive');
+    if (k==='pref' && act.dataset.k==='density' && document.startViewTransition && !still()){ S.density = act.dataset.v; try { localStorage.setItem('ab_density', S.density); } catch {} document.startViewTransition(render); return; }
     if (k==='pref'){ S[act.dataset.k] = act.dataset.v; try { localStorage.setItem('ab_'+act.dataset.k, act.dataset.v); } catch {} render(); $(`#menu [data-k="${act.dataset.k}"][aria-checked=true]`)?.focus(); }
     if (k==='notif') toggleNotif();
     if (k==='testpush') testPush();
@@ -837,7 +914,7 @@ document.addEventListener('click', async e => {
     }
     if (k==='copy' && a){
       const cmd = `cd ${shq(a.cwd||'~')} && claude --resume ${a.session_id}`;
-      try { await navigator.clipboard.writeText(cmd); toast('Kommandoen er kopiert'); } catch { prompt('Kopier kommandoen:', cmd); }
+      toast(await copyText(cmd) ? 'Kommandoen er kopiert' : `Kopier selv: ${cmd}`);
     }
     if (k==='resume' && a){
       const r = await fetch('/api/resume',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:a.id})}).then(r=>r.json()).catch(()=>({error:'Fikk ikke kontakt med Macen'}));
@@ -849,11 +926,23 @@ document.addEventListener('click', async e => {
   if (row) openSheet(row.parentElement.dataset.id);
 });
 $('#scrim').onclick = closeSheet;
+$('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
+$('#q').addEventListener('keydown', e => {
+  if (e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeFind(); $('[data-act="find"]').focus(); }
+  if (e.key==='Enter' || e.key==='ArrowDown'){ e.preventDefault(); $('#list .rm')?.focus(); }
+});
 // Taster: j/k flytter (og blar mellom agentene når detaljene er åpne), n hopper til neste som trenger deg.
 document.addEventListener('keydown', e => {
   if (e.key==='Escape' && S.open) return closeSheet();
-  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || S.open==='archive') return;
+  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (e.key==='?'){ e.preventDefault(); return $('#menu').togglePopover(); }
+  if (e.key==='/' && !S.open){ e.preventDefault(); return openFind(); }
+  if (S.open==='archive'){
+    const ar = [...$('#sheet').querySelectorAll('.row')], j = ar.indexOf(document.activeElement.closest?.('.row'));
+    if (e.key==='j' || e.key==='k'){ e.preventDefault(); ar[j<0 ? 0 : Math.max(0, Math.min(ar.length-1, j + (e.key==='j'?1:-1)))]?.querySelector('.rm').focus(); }
+    else if (e.key==='a' && j>=0) ar[j].querySelector('.ib')?.click();
+    return;
+  }
   const rows = [...document.querySelectorAll('#list .row')], ids = rows.map(r => r.dataset.id);
   const i = S.open ? ids.indexOf(S.open) : rows.indexOf(document.activeElement.closest?.('#list .row'));
   const go = j => { const r = rows[j]; if (!r) return; S.open ? openSheet(r.dataset.id) : r.querySelector('.rm').focus(); r.scrollIntoView({block:'nearest'}); };
