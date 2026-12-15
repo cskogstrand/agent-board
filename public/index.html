@@ -75,7 +75,9 @@ h1,.sh-task{text-wrap:balance}
 .name{font-weight:620;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .when{color:var(--faint);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .what{grid-column:2 / 4;color:var(--muted);font-size:15.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attn .what{color:var(--ink)}
+.attn .what{color:var(--ink);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.attn .when,.attn .gh .n{color:var(--muted)}
+@media (max-width:700px){.row{grid-template-columns:1fr auto}}
 .prog{color:var(--faint);font-variant-numeric:tabular-nums}
 .ib{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--faint);margin-right:2px}
 .ib:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
@@ -92,8 +94,6 @@ h1,.sh-task{text-wrap:balance}
 
 .more{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;padding:12px 0 12px 34px;min-height:44px}
 .more:hover{color:var(--ink)}
-.older .row{opacity:.7}
-.older .row:hover{opacity:1}
 
 .empty{color:var(--muted);font-size:17px;max-width:42ch}
 .empty code{font-size:14px;background:var(--surface);padding:2px 6px;border-radius:6px}
@@ -170,7 +170,7 @@ details.extra summary:hover{color:var(--ink)}
   <div class="foot" id="foot"></div>
 </div>
 <div id="scrim"></div>
-<aside id="sheet" aria-modal="true" role="dialog"></aside>
+<aside id="sheet" aria-modal="true" role="dialog" aria-labelledby="sh-name" inert></aside>
 
 <script>
 const S = { agents:new Map(), archived:{}, open:null, canResume:false, showOlder:false, changed:new Set() };
@@ -275,7 +275,7 @@ function rowHTML(a, opt={}){
   const arch = isArchived(a);
   const btn = opt.kid ? '' : arch
     ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(a.name)}" title="Hent fram">${icon('restore')}</button>`
-    : canArchive(v) ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(a.name)}" title="Arkiver">${icon('archive')}</button>` : '';
+    : canArchive(v) && v!=='error' ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(a.name)}" title="Arkiver">${icon('archive')}</button>` : '';
   return `<div class="row ${S.changed.has(a.id)?'changed':''}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}">
     <button class="rm" aria-label="${esc(a.name)}: ${STATUS[v].label}. ${esc(line(a, v))}">
       <span class="mark">${mark(v, v==='working')}</span>
@@ -316,11 +316,16 @@ function render(){
   let html = grp('Trenger deg', g.need, 'attn') + grp('Jobber', g.working) + grp('Ferdig', g.done, '', bulk);
   if (g.old.length){
     html += S.showOlder
-      ? grp('Arkiv', g.old, 'older') + `<button class="more" data-act="older">Skjul arkivet</button>`
-      : `<button class="more" data-act="older">${icon('archive')}Vis arkivet (${g.old.length})</button>`;
+      ? grp('Arkiv', g.old, 'older') + `<button class="more" data-act="older" aria-expanded="true">${icon('archive')}Skjul arkivet</button>`
+      : `<button class="more" data-act="older" aria-expanded="false">${icon('archive')}Vis arkivet (${g.old.length})</button>`;
   }
   if (!top.length) html = `<p class="empty">Start en Claude Code-økt, så dukker den opp her. Script og CI legger du til med <code>agent-status run</code>.</p>`;
+  // Behold tastaturfokus når lista tegnes på nytt (skjer hvert 20. sekund).
+  const f = document.activeElement, inList = f && $('#list').contains(f);
+  const fid = inList && f.closest('.row')?.dataset.id;
+  const fsel = inList && (f.classList.contains('ib') ? '.ib' : f.classList.contains('rm') ? '.rm' : `[data-act="${f.dataset.act}"]`);
   $('#list').innerHTML = html;
+  if (inList) (fid ? $(`#list .row[data-id="${CSS.escape(fid)}"] ${fsel}`) : $(`#list ${fsel}`))?.focus();
   $('#foot').innerHTML = notifSupported() ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>` : '';
   S.changed.clear();
   if (S.open) renderSheet();
@@ -330,6 +335,7 @@ function render(){
 function renderSheet(){
   const a = S.agents.get(S.open);
   const sheet = $('#sheet');
+  sheet.inert = !a; $('.wrap').inert = !!a;
   if (!a){ sheet.classList.remove('on'); $('#scrim').classList.remove('on'); return; }
   const v = view(a);
   const isCC = a.source==='claude-code';
@@ -342,9 +348,10 @@ function renderSheet(){
   const showNow = v==='working' || v==='need';
   const nowText = v==='need' ? humanize(a.step) : a.step;
 
+  const fa = sheet.contains(document.activeElement) && document.activeElement.dataset.act;
   sheet.innerHTML = `
     <div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
-    <h2 class="sh-name">${esc(a.name)}</h2>
+    <h2 class="sh-name" id="sh-name" tabindex="-1">${esc(a.name)}</h2>
     <div class="sh-status">${mark(v, v==='working')}<span>${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${clock(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
     ${a.task?`<p class="sh-task">${esc(a.task)}</p>`:''}
 
@@ -352,7 +359,7 @@ function renderSheet(){
     ${failed && failed.detail?`<div class="block"><h3>Utdata fra ${esc(failed.name)}</h3><pre class="out">${esc(failed.detail)}</pre></div>`:''}
 
     <div class="actions">
-      ${isCC && S.canResume?`<button class="btn" data-act="resume">Fortsett i Terminal</button>`:''}
+      ${isCC && S.canResume?`<button class="btn${showNow?' quiet':''}" data-act="resume">${mobile()?'Åpne i Terminal på Macen':'Fortsett i Terminal'}</button>`:''}
       ${arch?`<button class="btn quiet" data-act="unarchive" data-id="${esc(a.id)}">${icon('restore')}Hent fram</button>`
         : canArchive(v)?`<button class="btn quiet" data-act="archive" data-id="${esc(a.id)}">${icon('archive')}Arkiver</button>`:''}
       ${isCC?`<button class="link" data-act="copy">Kopier kommando</button>`:''}
@@ -360,7 +367,7 @@ function renderSheet(){
     </div>
 
     ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
-    ${a.lastMessage && ['done','idle','error'].includes(v)?`<div class="block"><h3>Siste svar</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
+    ${a.lastMessage && ['done','idle','error'].includes(v)?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`:'Siste svar'}</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
     ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
     ${ks.length?`<div class="block kids"><h3>Script og CI</h3>${ks.map(k=>rowHTML(k,{kid:true})).join('')}</div>`:''}
 
@@ -376,14 +383,28 @@ function renderSheet(){
       ${isCC && a.cwd && !mobile()?`<div class="actions"><a class="link" href="claude://code/new?folder=${encodeURIComponent(a.cwd)}">Ny økt i Claude-appen i denne mappen</a></div>`:''}
     </details>`;
   sheet.classList.add('on'); $('#scrim').classList.add('on');
+  if (fa) sheet.querySelector(`[data-act="${fa}"]`)?.focus();
 }
-function closeSheet(){ S.open=null; renderSheet(); }
+// Arket får en historikk-oppføring, så tilbake-gesten på mobil lukker det.
+function openSheet(id){
+  if (!S.agents.has(id)) return;
+  const was = S.open; S.open = id; renderSheet();
+  if (!was) history.pushState({sheet:1}, '');
+  $('#sh-name')?.focus();
+}
+function dropSheet(){
+  const id = S.open; if (!id) return;
+  S.open = null; renderSheet();
+  $(`#list .row[data-id="${CSS.escape(id)}"] .rm`)?.focus();
+}
+function closeSheet(){ if (history.state?.sheet) history.back(); else dropSheet(); }
+addEventListener('popstate', dropSheet);
 function shq(s){ return "'" + String(s).replace(/'/g,"'\\''") + "'"; }
 function toast(msg, undo){
   document.querySelectorAll('.toast').forEach(x=>x.remove());
   const d=document.createElement('div'); d.className='toast'; d.setAttribute('role','status'); d.textContent=msg;
   if (undo){ const b=document.createElement('button'); b.textContent='Angre'; b.onclick=()=>{ d.remove(); undo(); }; d.append(b); }
-  document.body.append(d); setTimeout(()=>d.remove(), undo ? 5000 : 2200);
+  document.body.append(d); setTimeout(()=>d.remove(), undo ? 8000 : 2200);
 }
 async function setArchived(ids, on, quiet){
   const r = await fetch('/api/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids, archived:on})}).then(r=>r.json()).catch(()=>({error:'Fikk ikke kontakt med Macen'}));
@@ -410,17 +431,17 @@ function maybeNotify(prev, a){
   const title = `${a.name}: ${STATUS[v].label.toLowerCase()}`;
   const opts = { body: line(a, v), tag: a.id, data:{id:a.id}, icon:'/icons/icon-192.png', badge:'/icons/icon-192.png' };
   if (SWREG) return SWREG.showNotification(title, opts).catch(()=>{});
-  try { const n = new Notification(title, opts); n.onclick = () => { focus(); S.open=a.id; renderSheet(); }; } catch {}
+  try { const n = new Notification(title, opts); n.onclick = () => { focus(); openSheet(a.id); }; } catch {}
 }
 
 // ---------- PWA ----------
 if ('serviceWorker' in navigator && window.isSecureContext){
   navigator.serviceWorker.register('/sw.js').then(r => SWREG = r).catch(()=>{});
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type==='open' && e.data.id){ S.open=e.data.id; renderSheet(); } });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type==='open' && e.data.id) openSheet(e.data.id); });
 }
 function openFromHash(){
   const m = /agent=([^&]+)/.exec(location.hash);
-  if (m && S.agents.has(decodeURIComponent(m[1]))){ S.open = decodeURIComponent(m[1]); history.replaceState(null,'',location.pathname); renderSheet(); }
+  if (m && S.agents.has(decodeURIComponent(m[1]))){ history.replaceState(null,'',location.pathname); openSheet(decodeURIComponent(m[1])); }
 }
 
 // ---------- strøm ----------
@@ -482,7 +503,7 @@ document.addEventListener('click', async e => {
     return;
   }
   const row = e.target.closest('.rm');
-  if (row){ S.open = row.parentElement.dataset.id; renderSheet(); }
+  if (row) openSheet(row.parentElement.dataset.id);
 });
 $('#scrim').onclick = closeSheet;
 document.addEventListener('keydown', e => { if (e.key==='Escape' && S.open) closeSheet(); });
