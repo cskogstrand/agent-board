@@ -235,7 +235,7 @@ const PAGE_VERSION = '__VERSION__'; // settes av serveren
 const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set(), fresh:new Set() };
 const HIST_H = 12;
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
-S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent');
+S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name');
 // Samtalenavnet hvis Claude Code har et, ellers prosjektet.
 const label = a => a.title || a.name;
 const $ = s => document.querySelector(s);
@@ -415,15 +415,15 @@ function render(){
     ? `<section class="group ${cls}"><div class="gh"><h2>${esc(title)}</h2><span class="n">${list.length}</span>${extra}</div>${list.map(a=>rowHTML(a, opt)).join('')}</section>` : '';
   let html;
   if (S.group==='project'){
-    // Prosjekter med noen som trenger deg først; inni hvert prosjekt også de først.
+    // Inni hvert prosjekt kommer de som trenger deg først. Gruppene selv har fast rekkefølge, så de ikke hopper forbi hverandre.
     const needs = a => ['need','error'].includes(gview(a)) ? 1 : 0;
     const byProj = new Map();
     for (const a of [...g.need, ...g.working, ...g.done]){
       const k = a.project || 'Uten prosjekt';
       byProj.set(k, [...(byProj.get(k) || []), a]);
     }
-    const groups = [...byProj].map(([k, list]) => ({ k, list: list.sort((x,y) => needs(y)-needs(x) || order(x,y)), need: list.some(needs), last: Math.max(...list.map(a => t(a.updated))) }));
-    groups.sort((x,y) => y.need-x.need || (S.sort==='name' ? x.k.localeCompare(y.k, 'no') : y.last-x.last));
+    const groups = [...byProj].map(([k, list]) => ({ k, list: list.sort((x,y) => needs(y)-needs(x) || order(x,y)), need: list.some(needs), first: Math.min(...list.map(a => t(a.started))) }));
+    groups.sort((x,y) => (S.gsort==='started' ? x.first-y.first : 0) || x.k.localeCompare(y.k, 'no'));
     html = groups.map(x => grp(x.k, x.list, x.need ? 'attn' : '', '', {proj:false})).join('');
   } else {
     const bulk = g.done.length > 1 ? `<button class="bulk" data-act="archive-done">Arkiver alle</button>` : '';
@@ -453,6 +453,7 @@ function render(){
   const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
   const seg = (k, name, opts) => `<h3 id="lbl-${k}">${name}</h3><div class="seg" role="radiogroup" aria-labelledby="lbl-${k}">${opts.map(([v,l]) => `<button role="radio" aria-checked="${S[k]===v}" data-act="pref" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const menu = seg('group', 'Grupper etter', [['status','Status'],['project','Prosjekt']])
+    + (S.group==='project' ? seg('gsort', 'Sorter grupper', [['name','Navn'],['started','Først startet']]) : '')
     + seg('sort', 'Sorter etter', [['recent','Siste aktivitet'],['name','Navn']])
     + '<div class="sep"></div>' + (notifSupported()
       ? `<button class="mi" data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? `<button class="mi" data-act="testpush">Send testvarsel</button>` : ''}<div class="sep"></div>`
