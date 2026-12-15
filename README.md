@@ -45,11 +45,13 @@ Uten HTTPS (`agent-board --tailscale`, som gir `http://100.x.x.x:4777`) kan du f
 - **Ferdig / klar:** viser Claudes siste svar.
 - **Arkiv:** skjult som standard. Her havner avsluttede økter, økter som har vært inaktive i mer enn 12 timer, og det du har arkivert selv.
 
-Ferdige agenter og agenter der noe feilet kan arkiveres med arkivknappen på raden, i detaljvisningen, eller med «Arkiver alle» på Ferdig-gruppen. Arkivet lagres i `~/agent-status/.archived.json`, så det er likt på Macen og mobilen. En arkivert agent dukker opp igjen av seg selv når den får en ny hendelse.
+Ferdige agenter kan arkiveres med arkivknappen på raden, i detaljvisningen, eller med «Arkiver alle» på Ferdig-gruppen. Agenter der noe feilet arkiveres bare fra detaljvisningen, så de ikke forsvinner ved et feiltrykk. «Hent fram» i arkivet viser en agent i lista igjen, også avsluttede økter. Arkivet lagres i `~/agent-status/.archived.json`, så det er likt på Macen og mobilen. En arkivert agent dukker opp igjen av seg selv når den får en ny hendelse.
+
+Med tastaturet: `j`/`k` flytter mellom radene, `Enter` åpner, `a` arkiverer eller henter fram, `Esc` lukker.
 
 Temaknappene øverst til høyre velger mellom system, lys og mørk. Valget huskes per enhet.
 
-Trykker du på et kort, får du opp oppgaven, planen (todo-listen), Claudes siste svar, filene som er endret, script og CI-jobber agenten har startet, og en tidslinje.
+Trykker du på et kort, får du opp oppgaven, planen (todo-listen), Claudes siste svar, filene som er endret, script og CI-jobber agenten har startet, og en tidslinje som også viser script og CI-jobbene.
 
 **Fortsett i Terminal** åpner Terminal på Macen med `claude --resume <økt-id>` i riktig mappe. Knappen virker også fra mobilen, men Terminal åpnes da på Macen. Claude-appen har ingen lenke som åpner en eksisterende samtale. Derfor åpner «Ny økt i Claude-appen her» en ny økt i samme mappe.
 

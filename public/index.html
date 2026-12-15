@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 :focus-visible{outline:2px solid var(--working);outline-offset:3px;border-radius:6px}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-.wrap{max-width:680px;margin:0 auto;padding:12px 20px 48px}
+.wrap{max-width:680px;margin:0 auto;padding:12px 20px 96px}
 .top{display:flex;align-items:center;gap:16px;color:var(--muted);font-size:15px;min-height:44px}
 .brand{font-weight:650;color:var(--ink);margin-right:auto}
 .live{display:flex;align-items:center;gap:7px}
@@ -87,6 +87,7 @@ h1,.sh-task{text-wrap:balance}
 .m{display:block;width:12px;height:12px;background:var(--c)}
 .m.diamond{transform:rotate(45deg);width:11px;height:11px;border-radius:2px}
 .m.dot{border-radius:50%}
+.m.square{border-radius:2px;width:11px;height:11px}
 .m.ring{border-radius:50%;background:none;box-shadow:inset 0 0 0 2px var(--c)}
 .m.dash{height:2px;width:11px;border-radius:2px}
 .m.breathe{animation:breathe 2.2s ease-in-out infinite}
@@ -101,6 +102,9 @@ h1,.sh-task{text-wrap:balance}
 .foot{margin-top:40px;padding-left:34px;color:var(--faint);font-size:14px}
 .foot button{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);padding:10px 0}
 .foot button:hover{color:var(--ink)}
+.keys{margin:8px 0 0}
+.keys kbd{font:12.5px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+@media not ((hover:hover) and (pointer:fine)){.keys{display:none}}
 
 /* detaljer */
 #scrim{position:fixed;inset:0;background:rgb(0 0 0 / .4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
@@ -146,6 +150,7 @@ details.extra summary:hover{color:var(--ink)}
 .kv dd{margin:0;word-break:break-all;color:var(--muted)}
 .log{list-style:none;margin:0;padding:0;font-size:14.5px}
 .log li{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:3px 0;color:var(--muted)}
+.log b{font-weight:600;color:var(--ink)}
 .log time{color:var(--faint);font-variant-numeric:tabular-nums}
 .files{margin:0;padding-left:18px;color:var(--muted);font-size:14.5px;word-break:break-all}
 
@@ -173,7 +178,7 @@ details.extra summary:hover{color:var(--ink)}
 <aside id="sheet" aria-modal="true" role="dialog" aria-labelledby="sh-name" inert></aside>
 
 <script>
-const S = { agents:new Map(), archived:{}, open:null, canResume:false, showOlder:false, changed:new Set() };
+const S = { agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, showOlder:false, changed:new Set() };
 const HIST_H = 12;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -225,7 +230,7 @@ function humanize(step){
 }
 const STATUS = {
   need:   {label:'Trenger deg', shape:'diamond', c:'var(--need)'},
-  error:  {label:'Noe feilet',  shape:'diamond', c:'var(--error)'},
+  error:  {label:'Noe feilet',  shape:'square',  c:'var(--error)'},
   working:{label:'Jobber',      shape:'dot',     c:'var(--working)'},
   done:   {label:'Ferdig',      shape:'ring',    c:'var(--done)'},
   idle:   {label:'Klar',        shape:'ring',    c:'var(--idle)'},
@@ -241,8 +246,11 @@ function failedKid(a){
 }
 function isOld(a){ return a.status==='ended' || (Date.now()-t(a.updated)) > HIST_H*3600e3; }
 // Arkivert til agenten får en ny hendelse; da dukker den opp igjen av seg selv.
-function isArchived(a){ const at = S.archived[a.id]; return !!at && t(at) >= t(a.updated); }
-const canArchive = v => v==='done' || v==='idle' || v==='error';
+const since = (m, a) => !!m[a.id] && t(m[a.id]) >= t(a.updated);
+function isArchived(a){ return since(S.shelf.archived, a); }
+// Skjult = arkivert av deg, eller avsluttet/gammel og ikke hentet fram igjen.
+function isHidden(a){ return isArchived(a) || (view(a)==='ended' && !since(S.shelf.kept, a)); }
+const canArchive = v => v==='done' || v==='idle' || v==='error' || v==='ended';
 // Én status per agent, sett fra ditt perspektiv.
 function view(a){
   if (isOld(a)) return 'ended';
@@ -272,7 +280,7 @@ function progress(a){
 function rowHTML(a, opt={}){
   const v = view(a);
   const p = progress(a);
-  const arch = isArchived(a);
+  const arch = isHidden(a);
   const btn = opt.kid ? '' : arch
     ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(a.name)}" title="Hent fram">${icon('restore')}</button>`
     : canArchive(v) && v!=='error' ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(a.name)}" title="Arkiver">${icon('archive')}</button>` : '';
@@ -290,7 +298,7 @@ function render(){
   const g = {need:[],working:[],done:[],old:[]};
   for (const a of top){
     const v = view(a);
-    if (isArchived(a) || v==='ended') g.old.push(a);
+    if (isHidden(a)) g.old.push(a);
     else if (v==='need'||v==='error') g.need.push(a);
     else if (v==='working') g.working.push(a);
     else g.done.push(a);
@@ -326,7 +334,8 @@ function render(){
   const fsel = inList && (f.classList.contains('ib') ? '.ib' : f.classList.contains('rm') ? '.rm' : `[data-act="${f.dataset.act}"]`);
   $('#list').innerHTML = html;
   if (inList) (fid ? $(`#list .row[data-id="${CSS.escape(fid)}"] ${fsel}`) : $(`#list ${fsel}`))?.focus();
-  $('#foot').innerHTML = notifSupported() ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>` : '';
+  $('#foot').innerHTML = (notifSupported() ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>` : '')
+    + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> flytter, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>Esc</kbd> lukker</p>`;
   S.changed.clear();
   if (S.open) renderSheet();
 }
@@ -344,7 +353,7 @@ function renderSheet(){
   const td = a.todos || [];
   const doneN = td.filter(x=>x.status==='completed').length;
   const tdMark = s => s==='completed' ? icon('check') : s==='in_progress' ? mark('working') : icon('todo');
-  const arch = isArchived(a);
+  const arch = isHidden(a);
   const showNow = v==='working' || v==='need';
   const nowText = v==='need' ? humanize(a.step) : a.step;
 
@@ -352,7 +361,7 @@ function renderSheet(){
   sheet.innerHTML = `
     <div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
     <h2 class="sh-name" id="sh-name" tabindex="-1">${esc(a.name)}</h2>
-    <div class="sh-status">${mark(v, v==='working')}<span>${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${clock(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
+    <div class="sh-status">${mark(v, v==='working')}<span title="${clock(failed ? failed.updated : (a.statusSince||a.updated))}">${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${ago(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
     ${a.task?`<p class="sh-task">${esc(a.task)}</p>`:''}
 
     ${showNow && nowText?`<div class="block"><h3>Akkurat nå</h3><div class="now">${esc(nowText)} <span>· ${ago(a.updated)}</span></div></div>`:''}
@@ -373,7 +382,7 @@ function renderSheet(){
 
     <details class="extra"><summary>${icon('chev')}Flere detaljer</summary>
       ${a.files&&a.files.length?`<div class="block"><h3>Endrede filer</h3><ul class="files">${a.files.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
-      <div class="block"><h3>Aktivitet</h3><ul class="log">${a.events.slice().reverse().slice(0,30).map(e=>`<li><time>${clock(e.ts)}</time><span>${esc(humanize(e.step) || STATUS[e.status==='waiting'?'need':e.status]?.label || '')}</span></li>`).join('')}</ul></div>
+      <div class="block"><h3>Aktivitet</h3><ul class="log">${log(a).map(e=>`<li><time>${clock(e.ts)}</time><span>${e.who?`<b>${esc(e.who)}</b> `:''}${esc(humanize(e.step) || STATUS[e.status==='waiting'?'need':e.status]?.label || '')}</span></li>`).join('')}</ul></div>
       ${a.tasks&&a.tasks.length>1?`<div class="block"><h3>Tidligere oppgaver</h3><ul class="files">${a.tasks.slice(1).map(x=>`<li>${esc(x.text)}</li>`).join('')}</ul></div>`:''}
       <dl class="kv">
         ${a.cwd?`<dt>Mappe</dt><dd>${esc(a.cwd)}</dd>`:''}
@@ -396,6 +405,11 @@ function dropSheet(){
   const id = S.open; if (!id) return;
   S.open = null; renderSheet();
   $(`#list .row[data-id="${CSS.escape(id)}"] .rm`)?.focus();
+}
+// Agentens egne hendelser flettet med script og CI den har startet, nyeste først.
+function log(a){
+  return [a, ...kids(a)].flatMap(x => x.events.map(e => ({...e, who: x===a ? '' : x.name})))
+    .sort((x,y) => t(y.ts)-t(x.ts)).slice(0,30);
 }
 function closeSheet(){ if (history.state?.sheet) history.back(); else dropSheet(); }
 addEventListener('popstate', dropSheet);
@@ -457,7 +471,7 @@ function connect(){
     lastMsg = Date.now();
     const msg = JSON.parse(m.data);
     if (msg.type==='snapshot'){
-      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.archived = msg.archived || {};
+      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf;
       render(); openFromHash();
     } else if (msg.type==='agent'){
       const prev = S.agents.get(msg.agent.id);
@@ -465,8 +479,8 @@ function connect(){
       if (prev && view(prev)!==view(msg.agent)) S.changed.add(msg.agent.id);
       maybeNotify(prev, msg.agent);
       schedule();
-    } else if (msg.type==='archived'){
-      S.archived = msg.archived || {}; schedule();
+    } else if (msg.type==='shelf'){
+      S.shelf = msg.shelf; schedule();
     } else if (msg.type==='remove'){
       S.agents.delete(msg.id); if (S.open===msg.id) closeSheet(); schedule();
     }
@@ -489,7 +503,7 @@ document.addEventListener('click', async e => {
     if (k==='theme') applyTheme(act.dataset.theme);
     if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet(); setArchived([act.dataset.id], k==='archive'); }
     if (k==='archive-done'){
-      const ids = [...S.agents.values()].filter(x => !hasParent(x) && !isArchived(x) && ['done','idle'].includes(view(x))).map(x=>x.id);
+      const ids = [...S.agents.values()].filter(x => !hasParent(x) && !isHidden(x) && ['done','idle','ended'].includes(view(x))).map(x=>x.id);
       if (ids.length) setArchived(ids, true);
     }
     if (k==='copy' && a){
@@ -506,7 +520,18 @@ document.addEventListener('click', async e => {
   if (row) openSheet(row.parentElement.dataset.id);
 });
 $('#scrim').onclick = closeSheet;
-document.addEventListener('keydown', e => { if (e.key==='Escape' && S.open) closeSheet(); });
+document.addEventListener('keydown', e => {
+  if (e.key==='Escape' && S.open) return closeSheet();
+  if (S.open || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  const rows = [...document.querySelectorAll('#list .rm')];
+  const i = rows.indexOf(document.activeElement.closest?.('.row')?.querySelector('.rm'));
+  if (e.key==='j' || e.key==='k'){
+    e.preventDefault();
+    rows[i<0 ? 0 : Math.max(0, Math.min(rows.length-1, i + (e.key==='j'?1:-1)))]?.focus();
+  } else if (e.key==='a' && i>=0){
+    rows[i].parentElement.querySelector('.ib')?.click();
+  }
+});
 </script>
 </body>
 </html>

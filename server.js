@@ -51,10 +51,11 @@ if (!TOKEN) { TOKEN = crypto.randomBytes(18).toString('base64url'); fs.writeFile
 
 // ---------- tilstand ----------
 const agents = new Map();
-// Arkiverte agenter: id -> tidspunkt. En hendelse etter dette tidspunktet henter agenten fram igjen (se index.html).
+// Arkiv: archived = skjult av deg, kept = hentet fram selv om den er avsluttet. Begge er id -> tidspunkt,
+// og gjelder bare til agenten får en ny hendelse (se index.html).
 const ARCHIVE_FILE = path.join(DIR, '.archived.json');
-let archived = {};
-try { archived = JSON.parse(fs.readFileSync(ARCHIVE_FILE, 'utf8')) || {}; } catch {}
+let shelf = { archived: {}, kept: {} };
+try { const f = JSON.parse(fs.readFileSync(ARCHIVE_FILE, 'utf8')); if (f && f.archived) shelf = { archived: f.archived, kept: f.kept || {} }; } catch {}
 const files = new Map(); // filnavn -> { offset, rest }
 const feed = [];
 const clients = new Set();
@@ -143,7 +144,7 @@ function scan(live) {
     if (names.includes(n)) continue;
     files.delete(n);
     const fid = n.replace(/\.jsonl$/, '');
-    for (const [id, a] of agents) if (a.file === fid) { agents.delete(id); delete archived[id]; if (live) broadcast({ type: 'remove', id }); }
+    for (const [id, a] of agents) if (a.file === fid) { agents.delete(id); delete shelf.archived[id]; delete shelf.kept[id]; if (live) broadcast({ type: 'remove', id }); }
   }
 }
 function mtime(n) { try { return fs.statSync(path.join(DIR, n)).mtimeMs; } catch { return 0; } }
@@ -288,7 +289,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 2000\n\n');
-    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), archived, dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
@@ -302,9 +303,10 @@ const server = http.createServer((req, res) => {
       const ids = (Array.isArray(b.ids) ? b.ids : []).filter((id) => agents.has(id));
       if (!ids.length) return send(res, 400, { error: 'Ukjent agent' });
       const now = new Date().toISOString();
-      for (const id of ids) if (b.archived === false) delete archived[id]; else archived[id] = now;
-      try { fs.writeFileSync(ARCHIVE_FILE, JSON.stringify(archived)); } catch (e) { return send(res, 500, { error: 'Kunne ikke lagre arkivet' }); }
-      broadcast({ type: 'archived', archived });
+      const [from, to] = b.archived === false ? [shelf.archived, shelf.kept] : [shelf.kept, shelf.archived];
+      for (const id of ids) { delete from[id]; to[id] = now; }
+      try { fs.writeFileSync(ARCHIVE_FILE, JSON.stringify(shelf)); } catch (e) { return send(res, 500, { error: 'Kunne ikke lagre arkivet' }); }
+      broadcast({ type: 'shelf', shelf });
       send(res, 200, { ok: true });
     });
   }
