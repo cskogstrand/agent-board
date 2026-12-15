@@ -95,7 +95,8 @@ Boardet kan kjøre på en server i stedet for på Macen. Claude Code kjører for
 
 ```bash
 git clone <repo-adressen> agent-board && cd agent-board
-echo "AGENT_BOARD_INGEST_TOKEN=$(openssl rand -hex 32)" > .env
+cp .env.example .env
+openssl rand -hex 32                              # lim inn som AGENT_BOARD_INGEST_TOKEN i .env
 docker compose up -d --build
 docker compose exec agent-board cat /data/.token   # nøkkelen til nettsiden
 ```
