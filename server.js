@@ -96,7 +96,12 @@ function apply(fileId, ev, live) {
     if (ev.status !== a.status) a.statusSince = ev.ts;
     a.status = ev.status;
   }
-  if (ev.step) a.step = ev.step;
+  // «Claude needs your permission to use Bash» sier ikke hva. Verktøysteget rett før (PreToolUse) gjør det.
+  // Venter den allerede (et spørsmål, en plan), beholdes det steget.
+  const vague = ev.kind === 'permission' && /needs your permission/i.test(ev.step || '') && a.step && a.step !== 'Tenker…'
+    && (prevStatus === 'working' || prevStatus === 'waiting');
+  if (vague && prevStatus === 'working') a.step = 'Trenger godkjenning: ' + a.step.replace(/^\[[^\]]*\] /, '');
+  else if (ev.step && !vague) a.step = ev.step;
   if (ev.detail !== undefined) a.detail = ev.detail;
   if (Array.isArray(ev.todos)) a.todos = ev.todos;
   if (ev.file && !a.files.includes(ev.file)) { a.files.push(ev.file); if (a.files.length > 40) a.files.shift(); }

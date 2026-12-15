@@ -21,9 +21,9 @@
 :root{
   color-scheme:light dark;
   --bg:light-dark(#EDF0EB,#141815); --surface:light-dark(#F8F9F6,#1C211D); --ink:light-dark(#1D221F,#E6EAE4);
-  --muted:light-dark(#5F6761,#A0A8A1); --faint:light-dark(#656C66,#8A928B); --line:light-dark(#D5DAD3,#2B312C);
-  --need:light-dark(#B06A00,#E8A63F); --working:light-dark(#2D5BD0,#7499F3); --done:light-dark(#2F7D4F,#62BE86);
-  --error:light-dark(#C2362B,#F06D61); --idle:light-dark(#8A918B,#7C847D);
+  --muted:light-dark(#535A55,#A0A8A1); --faint:light-dark(#5A615B,#8A928B); --line:light-dark(#D5DAD3,#2B312C);
+  --need:light-dark(#8F5600,#E8A63F); --working:light-dark(#2D5BD0,#7499F3); --done:light-dark(#2F7D4F,#62BE86);
+  --error:light-dark(#C2362B,#F06D61); --idle:light-dark(#757C76,#7C847D);
   --attn:color-mix(in srgb,var(--need) 9%,var(--bg));
   --font:"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
@@ -54,6 +54,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .live.on i{background:var(--done)}
 .pill{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--working);color:var(--bg);font-weight:600;font-size:14px;white-space:nowrap}
 .pill:hover{opacity:.88}
+@starting-style{.pill{opacity:0;transform:translateY(-6px)}}
 .pill[disabled]{opacity:.6;cursor:progress}
 .top .ib{margin:0 -6px 0 -10px;width:auto;min-width:44px;gap:6px;padding:0 10px;color:var(--muted);display:flex;font-size:15px;font-variant-numeric:tabular-nums}
 .top .ib[hidden]{display:none}
@@ -95,14 +96,15 @@ h1{text-wrap:balance}
   .group.attn .row:hover{background:color-mix(in srgb,var(--need) 8%,var(--surface))}
 }
 .row:active{background:var(--surface)}
-.rm,.btn,.pill,.ib{transition:transform .14s var(--ease),background .15s,opacity .15s}
+.rm,.btn,.pill,.ib{transition:transform .2s var(--ease),background .15s,opacity .2s}
 .rm:active{transform:scale(.985)}
 .btn:active,.pill:active,.ib:active{transform:scale(.96)}
 
 .row{display:grid;grid-template-columns:1fr 46px;align-items:center;margin:0 -12px;border-radius:12px;transition:background .15s}
-.row.changed{animation:changed 1.6s ease-out}
+.row.changed{animation:changed 1.6s ease-out var(--d,0s)}
+.row.changed .animate__headShake{animation-delay:var(--d,0s)}
 @keyframes changed{from{background:color-mix(in srgb,var(--c) 16%,var(--bg))}}
-.row.changed .m{animation:pop .42s var(--ease)}
+.row.changed .m{animation:pop .42s var(--ease) var(--d,0s) both}
 @keyframes pop{from{scale:.3;opacity:0}60%{scale:1.25}}
 .rm{display:grid;grid-template-columns:22px 1fr auto;column-gap:12px;align-items:baseline;text-align:left;padding:11px 12px;min-width:0;border-radius:12px}
 .mark{align-self:center;justify-self:center;grid-row:1 / span 2}
@@ -111,6 +113,8 @@ h1{text-wrap:balance}
 .what{grid-column:2 / 4;color:var(--muted);font-size:15.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attn .what{color:var(--ink);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .attn .when,.attn .gh .n{color:var(--muted)}
+.attn .tree .what{color:var(--muted);-webkit-line-clamp:1}
+@media (max-width:520px){.tree{margin-left:4px}.tree .rm{column-gap:8px}}
 @media (max-width:700px){.row{grid-template-columns:1fr auto}.name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .prog{color:var(--faint);font-variant-numeric:tabular-nums}
 /* undersesjoner henger under forelderen; streken står under forelderens statusmerke */
@@ -158,13 +162,16 @@ details.more[open] summary svg{transform:rotate(90deg)}
 @media not ((hover:hover) and (pointer:fine)){.keys{display:none}}
 
 /* detaljer. På brede skjermer står arket fast til høyre ved siden av lista, uten mørk bakgrunn. */
-@media (min-width:1200px){
-  body.docked .wrap{margin-left:max(20px,calc((100vw - 520px - 680px)/2));transition:margin .36s var(--ease-drawer)}
+/* Lista står alltid til venstre der, så den ikke flytter seg når du åpner en agent. */
+@media (min-width:1240px){
+  .wrap{margin-left:max(20px,calc((100vw - 1200px)/2))}
+  #menu{right:calc(100vw - max(20px,calc((100vw - 1200px)/2)) - 668px)}
+  body::after{content:"Velg en agent for å se hva den gjør";position:fixed;top:0;right:0;bottom:0;width:520px;display:grid;place-items:center;color:var(--faint);font-size:15px;box-shadow:-1px 0 0 var(--line);pointer-events:none}
   body.docked #scrim{display:none}
   body.docked #sheet{box-shadow:-1px 0 0 var(--line)}
   body.docked .row.sel{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 }
-.wrap{transition:margin .36s var(--ease-drawer)}
+#sh-name:focus-visible{outline:none}
 #scrim{position:fixed;inset:0;background:rgb(0 0 0 / .4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 #scrim.on{opacity:1;pointer-events:auto}
 #sheet{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--bg);z-index:21;overflow:auto;
@@ -184,7 +191,7 @@ details.more[open] summary svg{transform:rotate(90deg)}
 .block{margin-top:28px}
 .block h3{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 8px}
 .now{font-size:16px}
-.now span{color:var(--faint)}
+.now span{color:var(--faint);white-space:nowrap}
 .actions{display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap;margin-top:26px}
 .btn{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);padding:0 18px;min-height:44px;border-radius:12px;font-weight:600}
 .btn:hover{opacity:.88}
@@ -201,7 +208,9 @@ details.more[open] summary svg{transform:rotate(90deg)}
 .todos .t{justify-self:center;align-self:center;display:grid}
 .todos .t svg.i{width:16px;height:16px}
 .todos .completed .t{color:var(--done)}
-.answer{white-space:pre-wrap;font-size:16px;line-height:1.5;max-width:62ch}
+.answer{white-space:pre-wrap;font-size:16px;line-height:1.5;max-width:62ch;overflow-wrap:anywhere}
+.answer b{font-weight:650}.answer .h{display:block;font-weight:650;margin-top:6px}
+.answer code{font:13.5px/1.4 ui-monospace,Menlo,monospace;background:var(--surface);padding:1px 5px;border-radius:5px}
 pre.out{background:var(--surface);border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;margin:6px 0 0;color:var(--muted)}
 details.extra{margin-top:32px;border-top:1px solid var(--line);padding-top:6px}
 details.extra summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted);font-size:15px;list-style:none;min-height:44px}
@@ -225,15 +234,21 @@ details.extra summary:hover{color:var(--ink)}
 .toast.out{opacity:0;transform:translate(-50%,16px);transition-duration:.2s}
 .toast button{font-weight:650;padding:0 10px;min-height:36px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
 
-/* Animate.css v4.1.1 (utdrag): headShake, bounceIn. Redusert bevegelse slås av av regelen under. */
+/* Animate.css v4.1.1 (utdrag): headShake. Redusert bevegelse slås av av regelen under. */
 :root{--animate-duration:1s}
 .animate__animated{animation-duration:var(--animate-duration);animation-fill-mode:both}
 @keyframes headShake{0%{transform:translateX(0)}6.5%{transform:translateX(-6px) rotateY(-9deg)}18.5%{transform:translateX(5px) rotateY(7deg)}31.5%{transform:translateX(-3px) rotateY(-5deg)}43.5%{transform:translateX(2px) rotateY(3deg)}50%{transform:translateX(0)}}
 .animate__headShake{animation-timing-function:ease-in-out;animation-name:headShake;animation-duration:.8s}
-@keyframes bounceIn{0%,20%,40%,60%,80%,to{animation-timing-function:cubic-bezier(.215,.61,.355,1)}0%{opacity:0;transform:scale3d(.3,.3,.3)}20%{transform:scale3d(1.1,1.1,1.1)}40%{transform:scale3d(.9,.9,.9)}60%{opacity:1;transform:scale3d(1.03,1.03,1.03)}80%{transform:scale3d(.97,.97,.97)}to{opacity:1;transform:scaleX(1)}}
-.animate__bounceIn{animation-duration:calc(var(--animate-duration)*.75);animation-name:bounceIn}
 
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-property:opacity,visibility!important}}
+/* Redusert bevegelse: ingen flytting, men fargeblink og overtoninger blir. */
+@media (prefers-reduced-motion:reduce){
+  .m.breathe,.animate__animated,.live i::after,.row.changed .m{animation:none!important}
+  .rm:active,.btn:active,.pill:active,.ib:active{transform:none}
+  #sheet{transform:none;opacity:0;transition:opacity .2s,visibility 0s .2s}
+  #sheet.on{opacity:1;transition:opacity .2s}
+  .toast,.toast.out{transform:translateX(-50%)}
+  @starting-style{.toast{transform:translateX(-50%)}.pill{transform:none}}
+}
 </style>
 </head>
 <body>
@@ -258,7 +273,7 @@ details.extra summary:hover{color:var(--ink)}
 
 <script>
 const PAGE_VERSION = '__VERSION__'; // settes av serveren
-const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set(), bar:{} };
+const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Map(), bar:{} };
 const HIST_H = 12;
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name');
@@ -271,7 +286,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const t = ts => Date.parse(ts) || 0;
 const mobile = () => matchMedia('(max-width:700px)').matches;
-const wide = () => matchMedia('(min-width:1200px)').matches;
+const wide = () => matchMedia('(min-width:1240px)').matches;
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 
@@ -320,6 +335,9 @@ function humanize(step){
   return step.replace(/^\[[^\]]*\] /,'').replace(/^Trenger godkjenning: /,'Vil gjøre: ');
 }
 // Første meningsfulle linje av et svar, uten markdown-tegn.
+// Litt markdown i svarene: overskrifter, fet, kode og punkter. Teksten escapes først.
+const md = s => esc(s).split('\n').map(l => l.replace(/^#{1,6} (.*)$/, '<span class="h">$1</span>').replace(/^(\s*)[-*] /, '$1• '))
+  .join('\n').replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
 const plain = s => String(s||'').split('\n').map(x => x.replace(/^[#>*\-\s`|]+/,'').replace(/[*`_]{1,3}/g,'').trim()).find(Boolean) || '';
 const STATUS = {
   need:   {label:'Trenger deg', shape:'diamond', c:'var(--need)'},
@@ -329,7 +347,8 @@ const STATUS = {
   idle:   {label:'Klar',        shape:'ring',    c:'var(--idle)'},
   ended:  {label:'Avsluttet',   shape:'dash',    c:'var(--idle)'},
 };
-const mark = (k, breathe, cls='') => `<span class="m ${STATUS[k].shape}${breathe?' breathe':''} ${cls}" style="--c:${STATUS[k].c}"></span>`;
+// Pusten holdes i takt med klokka, så den ikke starter på nytt når lista tegnes om.
+const mark = (k, breathe, cls='') => `<span class="m ${STATUS[k].shape}${breathe?' breathe':''} ${cls}" style="--c:${STATUS[k].c}${breathe?`;animation-delay:-${Date.now()%2200}ms`:''}"></span>`;
 
 // ---------- modell ----------
 // Barn: script/CI agenten startet (kids), og Claude-økter den startet i appen (subs, undersesjoner).
@@ -404,8 +423,10 @@ function rowHTML(a, opt={}){
     ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(lb)}" title="Hent fram">${icon('restore')}</button>`
     : canArchive(v) && v!=='error' && !shown(a).some(k => !canArchive(gview(k))) ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(lb)}" title="Arkiver">${icon('archive')}</button>` : '';
   // Animasjonsklassene står bare i første tegning etter endringen; lista tegnes på nytt hvert 20. sekund.
-  const shake = S.changed.has(a.id) && (v==='need'||v==='error') ? ' animate__animated animate__headShake' : '';
-  return `<div class="row${S.changed.has(a.id)?' changed':''}${S.open===a.id?' sel':''}" data-id="${esc(a.id)}" data-v="${v}" style="--c:${STATUS[v].c}">
+  // Statusbyttet vises i 1,6 s. Tegnes lista om imens, fortsetter animasjonen der den var (negativ forsinkelse).
+  const age = S.changed.has(a.id) ? Date.now() - S.changed.get(a.id) : 1e9, ch = age < 1600, d = ch ? `--d:-${age}ms;` : '';
+  const shake = ch && (v==='need'||v==='error') ? ' animate__animated animate__headShake' : '';
+  return `<div class="row${ch?' changed':''}${S.open===a.id?' sel':''}" data-id="${esc(a.id)}" data-v="${v}" style="${d}--c:${STATUS[v].c}">
     <button class="rm${shake}" aria-label="${esc(lb)}${proj?`, ${esc(proj)}`:''}: ${st?'Stille':STATUS[v].label}, ${esc(w.txt)}. ${esc(line(a, v))}"${a.task?` title="${esc(a.task)}"`:''}>
       <span class="mark">${mark(v, v==='working' && !st, st?'stalled':'')}</span>
       <span class="name">${esc(lb)}${proj?`<span class="proj"> · ${esc(proj)}</span>`:''}</span>
@@ -516,7 +537,7 @@ function render(){
     + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> neste og forrige, <kbd>n</kbd> neste som trenger deg, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>r</kbd> fortsetter i Terminal, <kbd>c</kbd> kopierer kommandoen, <kbd>Esc</kbd> lukker, <kbd>?</kbd> denne menyen</p>`;
   // Tegn bare på nytt ved endring, så fokus i en åpen meny ikke forsvinner hvert 20. sekund.
   if ($('#menu-body').innerHTML !== menu) $('#menu-body').innerHTML = menu;
-  S.changed.clear();
+  for (const [id, ts] of S.changed) if (Date.now()-ts > 1600) S.changed.delete(id);
   renderUpdate();
   if (S.open) renderSheet();
 }
@@ -528,8 +549,8 @@ function renderUpdate(){
   const u = S.update;
   let html = '';
   if (S.updating) html = `<button class="pill" disabled>Oppdaterer…</button>`;
-  else if (u && u.version !== PAGE_VERSION) html = `<button class="pill animate__animated animate__bounceIn" data-act="reload">Last inn v${esc(u.version)}</button>`;
-  else if (u?.available) html = `<button class="pill animate__animated animate__bounceIn" data-act="update" title="Henter v${esc(u.latest)} fra GitHub og starter serveren på nytt">Oppdater til v${esc(u.latest)}</button>`;
+  else if (u && u.version !== PAGE_VERSION) html = `<button class="pill" data-act="reload">Last inn v${esc(u.version)}</button>`;
+  else if (u?.available) html = `<button class="pill" data-act="update" title="Henter v${esc(u.latest)} fra GitHub og starter serveren på nytt">Oppdater til v${esc(u.latest)}</button>`;
   if ($('#upd').innerHTML !== html) $('#upd').innerHTML = html;
 }
 async function runUpdate(){
@@ -581,8 +602,13 @@ function renderSheet(){
   // Tegn bare på nytt når noe i arket har endret seg (ellers lukkes «Flere detaljer» og fokus forsvinner).
   const sig = JSON.stringify([a, ks.map(k => [k.id, k.updated]), subs(a).map(k => [k.id, k.updated, isHidden(k)]), S.canResume, mobile(), arch, Math.floor(Date.now()/60e3)]);
   if (sheet.dataset.sig === sig && sheet.classList.contains('on')) return;
+  // Ikke tegn om mens du markerer tekst i arket; det tas igjen ved neste endring.
+  const selt = getSelection();
+  if (selt && !selt.isCollapsed && sheet.contains(selt.anchorNode) && sheet.classList.contains('on')) return;
+  const f = sheet.contains(document.activeElement) ? document.activeElement : null;
   const keep = { sig, open: [...sheet.querySelectorAll('details[data-k][open]')].map(d => d.dataset.k), top: sheet.scrollTop,
-    act: sheet.contains(document.activeElement) && (document.activeElement.dataset.act || 'heading') };
+    focus: !f ? '' : f.dataset.act && !f.dataset.id ? `[data-act="${f.dataset.act}"]` : f.tagName==='SUMMARY' ? `details[data-k="${f.parentElement.dataset.k}"] > summary`
+      : f.closest('.row') ? `.row[data-id="${CSS.escape(f.closest('.row').dataset.id)}"] .rm` : f.getAttribute('href') ? `[href="${CSS.escape(f.getAttribute('href'))}"]` : '#sh-name' };
   const saRun = sa.filter(x => running(a).includes(x)), saDone = sa.filter(x => !saRun.includes(x));
   const saLi = x => `<li class="${saRun.includes(x)?'working':'done'}"><span class="mark">${saRun.includes(x)?mark('working',true):`<span class="t" style="color:var(--done)">${icon('check')}</span>`}</span><span><b>${esc(x.desc || x.type)}</b>${x.desc?` <span class="proj">· ${esc(x.type)}</span>`:''}</span><span class="when">${ago(x.updated)}</span>${x.step?`<span class="st">${esc(x.step)}</span>`:''}</li>`;
   const ratio = td.length ? doneN/td.length : 0;
@@ -596,15 +622,15 @@ function renderSheet(){
     ${failed && failed.detail?`<div class="block"><h3>Utdata fra ${esc(failed.name)}</h3><pre class="out">${esc(failed.detail)}</pre></div>`:''}
 
     <div class="actions">
-      ${isCC && S.canResume?`<button class="btn${showNow?' quiet':''}" data-act="resume">${mobile()?'Åpne i Terminal på Macen':'Fortsett i Terminal'}</button>`:''}
+      ${isCC && S.canResume?`<button class="btn${v==='working'?' quiet':''}" data-act="resume">${mobile()?'Åpne i Terminal på Macen':'Fortsett i Terminal'}</button>`:''}
       ${arch?`<button class="btn quiet" data-act="unarchive" data-id="${esc(a.id)}">${icon('restore')}Hent fram</button>`
         : canArchive(v)?`<button class="btn quiet" data-act="archive" data-id="${esc(a.id)}">${icon('archive')}Arkiver</button>`:''}
-      ${isCC?`<button class="link" data-act="copy">Kopier kommando</button>`:''}
+      ${isCC && !mobile()?`<button class="link" data-act="copy">Kopier kommando</button>`:''}
       ${!isCC && a.url?`<a class="link" href="${esc(a.url)}" target="_blank" rel="noopener">Åpne jobben</a>`:''}
     </div>
 
     ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><div class="bar"><i style="transform:scaleX(${ratio})"></i></div><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
-    ${a.lastMessage && v!=='need'?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`:'Siste svar'}</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
+    ${a.lastMessage && v!=='need'?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`:'Siste svar'}</h3><div class="answer">${md(a.lastMessage)}</div></div>`:''}
     ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
     ${subs(a).length?`<div class="block kids"><h3>Undersesjoner</h3>${subs(a).map(k=>rowHTML(k,{kid:true, proj:false})).join('')}</div>`:''}
     ${sa.length?`<div class="block"><h3>Subagenter${saRun.length?`, ${saRun.length} jobber`:''}</h3>${saRun.length?`<ul class="sublist">${saRun.map(saLi).join('')}</ul>`:''}${saDone.length?`<details class="more" data-k="subdone"><summary>${icon('chev')}${saDone.length} ferdig${saDone.length>1?'e':''}</summary><ul class="sublist">${saDone.map(saLi).join('')}</ul></details>`:''}</div>`:''}
@@ -624,24 +650,19 @@ function renderSheet(){
   sheet.dataset.sig = keep.sig;
   for (const k of keep.open) sheet.querySelector(`details[data-k="${k}"]`)?.setAttribute('open', '');
   sheet.scrollTop = keep.top;
-  if (keep.act) (sheet.querySelector(`[data-act="${keep.act}"]`) || $('#sh-name'))?.focus({preventScroll:true});
+  if (keep.focus) (sheet.querySelector(keep.focus) || $('#sh-name'))?.focus({preventScroll:true});
   // Planen fylles fra forrige verdi, så du ser at noe ble gjort.
   const prev = S.bar[a.id]; S.bar[a.id] = ratio;
   if (prev !== undefined && prev !== ratio && !still()) sheet.querySelector('.bar i')?.animate([{transform:`scaleX(${prev})`},{transform:`scaleX(${ratio})`}], {duration:600, easing:EASE});
   sheet.classList.add('on'); $('#scrim').classList.toggle('on', !docked);
 }
-matchMedia('(min-width:1200px)').addEventListener('change', () => { $('#sheet').dataset.sig = ''; renderSheet(); });
+matchMedia('(min-width:1240px)').addEventListener('change', () => { $('#sheet').dataset.sig = ''; renderSheet(); });
 // Arket får en historikk-oppføring, så tilbake-gesten på mobil lukker det.
 function openSheet(id){
   if (id!=='archive' && !S.agents.has(id)) return;
-  const was = S.open, ids = [...document.querySelectorAll('#list .row')].map(r => r.dataset.id);
-  S.open = id; renderSheet();
-  // Bytter du agent med arket åpent, kommer innholdet fra den retningen du blar (nedover = nedenfra).
-  if (was && was!==id && id!=='archive'){
-    const dir = Math.sign(ids.indexOf(id) - ids.indexOf(was)) || 1;
-    $('#sheet').scrollTop = 0;
-    for (const el of $('#sheet').children) el.animate(still() ? [{opacity:.4},{opacity:1}] : [{opacity:0, transform:`translateY(${12*dir}px)`},{opacity:1, transform:'none'}], {duration:220, easing:EASE});
-  }
+  const was = S.open; S.open = id; renderSheet();
+  // Bytter du agent med arket åpent (ofte med j/k), byttes innholdet uten animasjon: det skal gå fort.
+  if (was && was!==id) $('#sheet').scrollTop = 0;
   document.querySelectorAll('#list .row').forEach(r => r.classList.toggle('sel', r.dataset.id===id));
   if (!was) history.pushState({sheet:1}, '');
   $('#sh-name')?.focus();
@@ -765,7 +786,7 @@ function connect(){
       const prev = S.agents.get(msg.agent.id);
       S.agents.set(msg.agent.id, msg.agent);
       const nv = view(msg.agent);
-      if (prev && view(prev)!==nv){ S.changed.add(msg.agent.id); if (nv==='need'||nv==='error') say(`${label(msg.agent)}: ${STATUS[nv].label}. ${line(msg.agent, nv)}`); }
+      if (prev && view(prev)!==nv){ S.changed.set(msg.agent.id, Date.now()); if (nv==='need'||nv==='error') say(`${label(msg.agent)}: ${STATUS[nv].label}. ${line(msg.agent, nv)}`); }
       beat();
       maybeNotify(prev, msg.agent);
       schedule();
