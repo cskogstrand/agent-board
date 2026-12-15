@@ -16,4 +16,5 @@ Statusboard for Claude Code-agenter, script og CI. Node 18+, ingen avhengigheter
 - Ingen nye avhengigheter uten å spørre.
 - Animasjoner: Animate.css-utdrag i `index.html` (headShake, bounceIn). Lista tegnes på nytt hvert 20. sekund, så sett `animate__`-klasser bare i første tegning etter en endring (`S.changed`). I `render()` glir nye rader inn og rader som bytter plass glir dit (FLIP, WAAPI); ingenting animeres ved første tegning. Respekter `still()` (redusert bevegelse: bare opasitet).
 - Detaljarket tegnes bare på nytt når signaturen (`sheet.dataset.sig`) endrer seg, og beholder åpne `details[data-k]`, rulling og fokus. Over 1200 px står det fast ved siden av lista (`body.docked`).
+- `agent.git` = `{branch, upstream, ahead, behind, dirty}` skrives av hooken ved Stop/SessionEnd og vises av `gitBits()` i `index.html`. Feltnavnene er en kontrakt mellom hook og side.
 - Lista viser hva agenten gjør nå (`step`) eller siste svar (`lastMessage`), ikke brukerens prompt. Systemmeldinger som kommer inn som prompt, filtreres med `systemPrompt` i `lib/common.js`.

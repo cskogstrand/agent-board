@@ -57,6 +57,10 @@ Med tastaturet: `j`/`k` flytter mellom radene (og blar mellom agentene når deta
 
 På en bred skjerm (over 1200 px) står detaljene fast til høyre ved siden av lista, så du kan bla med `j`/`k` uten å lukke dem.
 
+`/` (eller forstørrelsesglasset) søker i navn, prosjekt, oppgave og svar. I menyen kan du velge **Tett** visning, som gir én linje per agent på brede skjermer.
+
+Ferdige agenter viser om noe ikke er committet eller pushet (fra git etter hver tur), og detaljene viser branch og hvor lenge oppgaven tok.
+
 Økter uten navn vises med den første oppgaven du ga dem. Rader sorteres etter siste statusbytte, så de ikke bytter plass for hvert verktøykall. Som installert app viser ikonet hvor mange som trenger deg (der systemet støtter det).
 
 Temaknappene øverst til høyre velger mellom system, lys og mørk. Valget huskes per enhet.
