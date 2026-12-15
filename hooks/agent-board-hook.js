@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript } = require('../lib/common');
+const { append, rememberSession, forgetSession, projectName, appParent, oneLine, readTranscript, systemPrompt } = require('../lib/common');
 
 let buf = '';
 setTimeout(() => process.exit(0), 3000).unref();
@@ -96,10 +96,12 @@ function handle(h) {
       ev = { status: 'idle', step: 'Økt startet' + (h.source ? ' (' + h.source + ')' : '') };
       rememberSession(h.cwd, sid);
       break;
-    case 'UserPromptSubmit':
-      ev = { status: 'working', task: oneLine(h.prompt, 400), step: 'Tenker…', kind: 'prompt' };
+    case 'UserPromptSubmit': {
+      const sys = systemPrompt(h.prompt); // bakgrunnsjobber og andre økter er ikke en ny oppgave
+      ev = sys ? { status: 'working', step: sys } : { status: 'working', task: oneLine(h.prompt, 400), step: 'Tenker…', kind: 'prompt' };
       rememberSession(h.cwd, sid);
       break;
+    }
     case 'PreToolUse':
       ev = {
         status: h.tool_name === 'AskUserQuestion' || h.tool_name === 'ExitPlanMode' ? 'waiting' : 'working',

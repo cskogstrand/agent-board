@@ -36,3 +36,12 @@ test('henter spørsmål fra wrap_up i siste tur, ikke fra tidligere turer', () =
     l({ type: 'assistant', message: { content: [{ type: 'text', text: 'Svar' }] } })].join('\n'));
   assert.deepStrictEqual(readTranscript(f), { ask: 'Hvilket scope?', text: 'Svar' });
 });
+
+test('kjenner igjen systemmeldinger som ikke er brukerens prompt', () => {
+  const { systemPrompt } = require('../lib/common');
+  assert.strictEqual(systemPrompt('Fiks testene'), null);
+  assert.strictEqual(systemPrompt('Lag en <div> rundt lista'), null);
+  assert.strictEqual(systemPrompt('<task-notification> <task-id>x</task-id> <summary>Agent "A" finished</summary></task-notification>'), 'Bakgrunnsjobb: Agent "A" finished');
+  assert.strictEqual(systemPrompt('<cross-session-message from="x">hei</cross-session-message>'), 'Melding fra en annen økt');
+  assert.strictEqual(systemPrompt('<system-reminder>x</system-reminder>'), 'Systemmelding');
+});

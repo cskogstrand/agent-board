@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const { DIR, ensureDir, oneLine } = require('./lib/common');
+const { DIR, ensureDir, oneLine, systemPrompt } = require('./lib/common');
 
 const args = process.argv.slice(2);
 
@@ -84,6 +84,9 @@ function apply(fileId, ev, live) {
   for (const k of ['source', 'name', 'title', 'cwd', 'parent', 'url', 'transcript_path', 'session_id']) if (ev[k]) a[k] = ev[k];
   if (a.source === 'claude-code' && a.project) a.name = a.project;
   subagent(a, ev);
+  // Eldre hendelser kan ha systemmeldinger som oppgave (hooken filtrerer dem nå).
+  const sys = ev.task && systemPrompt(ev.task);
+  if (sys) { ev.step = sys; delete ev.task; delete ev.kind; }
   if (ev.task && ev.task !== a.task) {
     a.task = ev.task; a.taskStarted = ev.ts; a.files = []; a.lastMessage = undefined;
     a.tasks.unshift({ text: ev.task, ts: ev.ts }); a.tasks.length = Math.min(a.tasks.length, 6);
