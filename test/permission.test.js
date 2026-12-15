@@ -18,6 +18,7 @@ test('venter på godkjenning viser kommandoen, ikke bare verktøyet', async () =
   ].join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 's2.jsonl'), [
     l({ session_id: 's2', status: 'waiting', step: 'Spør deg: Hvilken branch?' }),
+    l({ session_id: 's2', kind: 'note', step: 'Subagent ferdig' }),
     l({ session_id: 's2', status: 'waiting', step: 'Claude needs your permission to use Bash', kind: 'permission' }),
   ].join('\n') + '\n');
   const port = 4900 + Math.floor(Math.random() * 90);

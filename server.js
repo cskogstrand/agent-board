@@ -101,7 +101,7 @@ function apply(fileId, ev, live) {
   const vague = ev.kind === 'permission' && /needs your permission/i.test(ev.step || '') && a.step && a.step !== 'Tenker…'
     && (prevStatus === 'working' || prevStatus === 'waiting');
   if (vague && prevStatus === 'working') a.step = 'Trenger godkjenning: ' + a.step.replace(/^\[[^\]]*\] /, '');
-  else if (ev.step && !vague) a.step = ev.step;
+  else if (ev.step && !vague && !(ev.kind === 'note' && a.status === 'waiting')) a.step = ev.step; // notater (subagent ferdig o.l.) skjuler ikke det den venter på
   if (ev.detail !== undefined) a.detail = ev.detail;
   if (Array.isArray(ev.todos)) a.todos = ev.todos;
   if (ev.file && !a.files.includes(ev.file)) { a.files.push(ev.file); if (a.files.length > 40) a.files.shift(); }
