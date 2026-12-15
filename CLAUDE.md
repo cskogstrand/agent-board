@@ -8,6 +8,10 @@ Statusboard for Claude Code-agenter, script og CI. Node 18+, ingen avhengigheter
 - `lib/push.js`: Web Push (VAPID + aes128gcm) med Nodes crypto. `lib/update.js`: versjon og `git pull`.
 - `hooks/agent-board-hook.js`: Claude Code-hook som skriver hendelser. Samtalenavnet (`title`) leses fra `custom-title` i transkriptet (`readTranscript` i `lib/common.js`). Undersesjoner: `appParent` finner forelderen via `spawnedFrom` i Claude-appens øktfiler. Subagenter: hendelser med `sub: {id, type}` (fra hookens `agent_id`) samles i forelderens `subagents`. Prosjekt = repoet fra første hendelse (`projectName` løser worktrees til hovedrepoet). `bin/agent-status.js`: CLI for script/CI.
 
+- `lib/ingest.js`: validering for `POST /api/events`. Nytt felt i hooken eller `agent-status` må også inn i `FIELDS` der, ellers forsvinner det på en server. Skriver via `append`, så resten av serveren er lik lokalt og eksternt.
+- `send` i `lib/common.js`: poster til `AGENT_BOARD_URL` når den er satt, ellers (eller ved feil) lokal fil. Alt som leses fra disk, må leses i hooken; serveren kan stå på en annen maskin.
+- `Dockerfile`, `docker-compose.yml`: servermodus (`AGENT_BOARD_MODE=server`, `SERVER` i `server.js`). Funksjoner som virker på vertsmaskinen, skal være av der. Nye filer serveren trenger, må med i `COPY`.
+
 ## Regler
 - Bump `version` i `package.json` (semver) i samme commit som en endring brukerne merker. Appen sammenligner den med `origin/main` og tilbyr oppdatering; uten bump ser ingen endringen.
 - Tag utgivelser `vX.Y.Z` og push taggen.

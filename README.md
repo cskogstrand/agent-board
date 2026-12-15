@@ -87,6 +87,74 @@ Versjonen står nederst på siden. Serveren sjekker GitHub ved oppstart og hver 
 - Krever at agent-board er klonet med git. Har du lokale endringer i mappen, nektes oppdateringen.
 - Etter omstart kjører serveren i bakgrunnen og logger til `~/agent-status/.server.log`, også om du startet den i forgrunnen. Stopp den med `agent-board down`.
 
+## Kjøre på en server (Docker)
+
+Boardet kan kjøre på en server i stedet for på Macen. Claude Code kjører fortsatt på utviklermaskinene. Hooken der sender hendelsene til serveren over HTTP.
+
+### Serveren
+
+```bash
+git clone <repo-adressen> agent-board && cd agent-board
+echo "AGENT_BOARD_INGEST_TOKEN=$(openssl rand -hex 32)" > .env
+docker compose up -d --build
+docker compose exec agent-board cat /data/.token   # nøkkelen til nettsiden
+```
+
+Hendelser, arkiv, nøkler og push-abonnementer ligger i volumet `data` (`/data`) og overlever omstart og ny bygging. `docker compose down -v` sletter dem. Bruker du en egen mappe i stedet for volumet, må den eies av uid 1000.
+
+Compose åpner porten bare på `127.0.0.1`. Sett en omvendt proxy med HTTPS foran. Uten HTTPS virker verken varsler eller installasjon som app, og nøklene sendes i klartekst. Med Caddy holder dette:
+
+```
+board.example.com {
+	reverse_proxy 127.0.0.1:4777
+}
+```
+
+Med nginx må du selv sende videre `Host` og `X-Forwarded-Proto`, og sette `proxy_read_timeout` til mer enn 20 sekunder (siden holder en åpen forbindelse).
+
+### Nøkler
+
+Det er to nøkler, og den ene gjelder ikke for den andre:
+
+- **Nettsiden:** åpne `https://board.example.com/?token=<nøkkelen fra .token>` én gang per enhet. Siden lagrer den i en cookie i ett år. Alle med nøkkelen ser alt og kan arkivere. Det finnes ingen brukere eller roller. Nøkkelen står i adressen den første gangen, så den kan havne i loggen til proxyen. Bytt den ved å slette `/data/.token` og starte på nytt.
+- **Hendelser:** `AGENT_BOARD_INGEST_TOKEN` ligger på utviklermaskinene og gir bare lov til å sende hendelser, ikke til å lese boardet.
+
+Hendelsene inneholder oppgaver, Claudes svar, kommandoer og filstier. Er det følsomt, bør serveren stå bak VPN eller Tailscale.
+
+### Utviklermaskinene
+
+Klon agent-board og kjør `node install.js` som vanlig. Legg så adressen og nøkkelen i `~/.claude/settings.json`, så gjelder de også i Claude-appen (den leser ikke `~/.zshrc`):
+
+```json
+{
+  "env": {
+    "AGENT_BOARD_URL": "https://board.example.com",
+    "AGENT_BOARD_INGEST_TOKEN": "<samme nøkkel som på serveren>"
+  }
+}
+```
+
+Start øktene på nytt etterpå. Bruker du `agent-status` utenfor Claude Code, må de samme variablene settes i skallet.
+
+Med `AGENT_BOARD_URL` satt går hendelsene bare til serveren. Svarer den ikke innen 1,5 sekund, eller avviser den hendelsen, skrives hendelsen til `~/agent-status/` i stedet, og Claude Code går videre. Årsaken står i `~/agent-status/.remote-error`, som forsvinner når det virker igjen. Etter en feil hopper verktøysteg over serveren i 30 sekunder. Hendelser som ble skrevet lokalt, sendes ikke på nytt, så boardet kan vise gammel status til økta gjør noe igjen.
+
+### Sende hendelser selv
+
+```bash
+curl https://board.example.com/api/events -H "Authorization: Bearer $AGENT_BOARD_INGEST_TOKEN" \
+  -d '{"agent_id":"nightly-sync","name":"Nattlig sync","status":"working","step":"Side 3 av 10"}'
+```
+
+Send én hendelse eller en liste (maks 100 hendelser og 256 kB) i formatet under. Er én hendelse ugyldig, lagres ingen. Ukjente felter hoppes over og listes i `ignored` i svaret.
+
+### Dette virker ikke på en server
+
+- **Fortsett i Terminal:** knappen er skjult. Kopier kommandoen og kjør den på maskinen økta hører til.
+- **Oppdatering fra siden:** kjør `git pull && docker compose up -d --build` på serveren.
+- **`agent-board up`, `down`, `status` og `url`:** bruk `docker compose`.
+- **Beskrivelse av subagenter fra gamle hendelser:** leses fra Claude Codes filer, som serveren ikke har. Nye hendelser har den med.
+- **Historikk:** hendelser fra før du byttet, ligger igjen på maskinen.
+
 ## Script og CI som agenten kjører
 
 ```bash
@@ -116,3 +184,6 @@ Sletter du en fil, forsvinner agenten fra boardet. Gamle filer kan trygt ryddes 
 |---|---|
 | `AGENT_STATUS_DIR` | `~/agent-status` |
 | `PORT` | `4777` |
+| `AGENT_BOARD_MODE` | tom. `server` slår av alt som virker på maskinen boardet kjører på, lytter på alle adresser og krever alltid nøkkel (satt i Docker) |
+| `AGENT_BOARD_INGEST_TOKEN` | tom. På serveren: nøkkelen som kreves for `POST /api/events` (av når den er tom). På utviklermaskinen: nøkkelen hooken sender |
+| `AGENT_BOARD_URL` | tom. På utviklermaskinen: adressen hooken og `agent-status` sender til |
