@@ -53,7 +53,9 @@ Ferdige agenter kan arkiveres med arkivknappen på raden, i detaljvisningen, ell
 
 **Prosjekt** er git-repoet økta startet i. En worktree hører til hovedrepoet, og en økt som `cd`-er videre bytter ikke gruppe.
 
-Med tastaturet: `j`/`k` flytter mellom radene (og blar mellom agentene når detaljene er åpne), `n` hopper til neste som trenger deg, `Enter` åpner, `a` arkiverer eller henter fram, `r` fortsetter i Terminal, `c` kopierer kommandoen, `Esc` lukker og `?` åpner menyen.
+Med tastaturet: `j`/`k` flytter mellom radene (og blar mellom agentene når detaljene er åpne), `n` hopper til neste som trenger deg, `Enter` åpner, `a` arkiverer eller henter fram, `Shift`+`R` fortsetter i Terminal, `c` kopierer kommandoen, `/` søker, `Esc` lukker og `?` åpner menyen. Hurtigtastene kan slås av i menyen.
+
+Når en agent venter, står hele spørsmålet øverst i detaljene. Grupperer du etter prosjekt, står grupper der noen trenger deg, øverst. På brede skjermer forklarer det tomme panelet merkene og tastene.
 
 På en bred skjerm (over 1200 px) står detaljene fast til høyre ved siden av lista, så du kan bla med `j`/`k` uten å lukke dem.
 

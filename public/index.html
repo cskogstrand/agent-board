@@ -106,6 +106,7 @@ body.dense .what{font-size:14.5px}
 .theme button[aria-checked=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 14%,transparent)}
 
 .headline{margin:40px 0 36px}
+@media (max-width:700px){.headline{margin:22px 0 22px}.headline h1{font-size:32px!important}.headline p{font-size:17px}}
 h1{text-wrap:balance}
 .headline h1{font-size:clamp(34px,8vw,56px);line-height:1.02;letter-spacing:-.025em;font-weight:680;margin:0}
 .headline p{margin:10px 0 0;font-size:clamp(18px,3.6vw,22px);color:var(--muted);letter-spacing:-.005em}
@@ -193,7 +194,8 @@ details.more[open] summary svg{transform:rotate(90deg)}
 @media (min-width:1240px){
   .wrap{margin-left:max(20px,calc((100vw - 1200px)/2))}
   #menu{right:calc(100vw - max(20px,calc((100vw - 1200px)/2)) - 668px)}
-  body::after{content:"Velg en agent for å se hva den gjør";position:fixed;top:0;right:0;bottom:0;width:520px;display:grid;place-items:center;color:var(--faint);font-size:15px;box-shadow:-1px 0 0 var(--line);pointer-events:none}
+  body #idle{display:block;position:fixed;top:0;right:0;bottom:0;width:520px;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 32px 32px;box-shadow:-1px 0 0 var(--line);color:var(--muted);font-size:15px}
+  body.dense .wrap{max-width:calc(100vw - 600px)}
   body.docked #scrim{display:none}
   body.docked #sheet{box-shadow:-1px 0 0 var(--line)}
   body.docked .row.sel{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
@@ -212,6 +214,16 @@ details.more[open] summary svg{transform:rotate(90deg)}
 .sh-proj{margin:0 0 4px;color:var(--muted);font-size:15px}
 .sh-name{font-size:30px;font-weight:680;letter-spacing:-.02em;line-height:1.1;margin:0;overflow-wrap:anywhere}
 .sh-status{display:flex;align-items:center;gap:9px;margin-top:8px;color:var(--muted)}
+.ask{margin-top:22px;padding:14px 16px;border-radius:14px;background:var(--attn);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--need) 25%,transparent)}
+.ask h3{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--need)}
+.ask p{margin:0;font-size:18px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+#idle{display:none}
+#idle h2{font-size:15px;font-weight:600;color:var(--ink);margin:0 0 6px}
+#idle p{margin:0 0 22px;max-width:40ch}
+.legend,.keylist{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin:0 0 24px;font-size:14.5px}
+.legend dt{display:grid;place-items:center;width:22px}
+.legend dd,.keylist dd{margin:0}
+.keylist dt{text-align:right;white-space:nowrap}
 .sh-task{font-size:19px;line-height:1.4;margin:22px 0 0;display:block;text-align:left;cursor:pointer}
 .sh-task:not(.full){display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:700px){.sh-task{font-size:17px}}
@@ -298,6 +310,7 @@ details.extra summary:hover{color:var(--ink)}
 </div>
 <div id="scrim"></div>
 <div class="sr" id="say" aria-live="polite"></div>
+<aside id="idle" aria-label="Forklaring"></aside>
 <aside id="sheet" aria-modal="true" role="dialog" aria-labelledby="sh-name" inert></aside>
 
 <script>
@@ -305,7 +318,7 @@ const PAGE_VERSION = '__VERSION__'; // settes av serveren
 const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Map(), bar:{} };
 const HIST_H = 12;
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
-S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name'); S.density = pref('ab_density', 'comfy'); S.q = '';
+S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name'); S.density = pref('ab_density', 'comfy'); S.keys = pref('ab_keys', 'on'); S.q = '';
 // Samtalenavnet hvis Claude Code har et, ellers første oppgave i økta, ellers prosjektet.
 // shortcut: serveren husker bare de 6 siste oppgavene, så navnet på en lang, navnløs økt kan skifte; gi økta et navn for å låse det.
 const firstTask = a => a.source==='claude-code' && a.tasks?.length ? a.tasks[a.tasks.length-1].text : '';
@@ -380,6 +393,13 @@ const STATUS = {
 // Pusten holdes i takt med klokka, så den ikke starter på nytt når lista tegnes om.
 const mark = (k, breathe, cls='') => `<span class="m ${STATUS[k].shape}${breathe?' breathe':''} ${cls}" style="--c:${STATUS[k].c}${breathe?`;animation-delay:-${Date.now()%2200}ms`:''}"></span>`;
 
+// Hurtigtastene står ett sted, så menyen og det tomme panelet viser det samme.
+const KEYS = [['j k','neste og forrige'],['n','neste som trenger deg'],['Enter','åpner'],['a','arkiverer eller henter fram'],['Shift R','fortsetter i Terminal'],['c','kopierer kommandoen'],['/','søker'],['Esc','lukker'],['?','menyen']];
+const keyList = () => `<dl class="keylist">${KEYS.map(([k,l]) => `<dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ')}</dt><dd>${l}</dd>`).join('')}</dl>`;
+function legendHTML(){
+  const rows = [['need','Trenger deg: venter på svar eller godkjenning'],['error','Noe feilet'],['working','Jobber'],['stalled','Stille i over 5 minutter'],['done','Ferdig'],['idle','Klar for en oppgave'],['ended','Avsluttet']];
+  return `<dl class="legend">${rows.map(([k,l]) => `<dt>${k==='stalled' ? mark('working', false, 'stalled') : mark(k, false)}</dt><dd>${l}</dd>`).join('')}</dl>`;
+}
 // ---------- modell ----------
 // Barn: script/CI agenten startet (kids), og Claude-økter den startet i appen (subs, undersesjoner).
 const childOf = (k, a) => k.parent && (k.parent===a.id || k.parent===a.session_id);
@@ -428,12 +448,14 @@ function line(a, v){
   if (a.lastMessage) return plain(a.lastMessage);
   if (a.task) return a.task;
   if (v==='idle') return 'Klar for en oppgave';
+  if (v==='ended') return `Avsluttet ${new Date(a.statusSince || a.updated).toLocaleString('no',{weekday:'short', hour:'2-digit', minute:'2-digit'})}`;
   return a.step || '';
 }
 // Jobber, men ingen hendelse på over 5 minutter: kan ha hengt seg opp.
 const stalled = a => view(a)==='working' && !running(a).length && Date.now()-t(a.updated) > 5*60e3;
 function when(a, v){
   if (v==='need'){ const s = a.statusSince || a.updated; return {txt:`venter ${ago(s)}`, warn: Date.now()-t(s) > 10*60e3}; }
+  if (v==='error'){ const s = failedKid(a)?.updated || a.statusSince || a.updated; return {txt:`feilet ${ago(s)}`, warn:true}; }
   if (stalled(a)) return {txt:`stille i ${ago(a.updated)}`, warn:true};
   return {txt: ago(a.updated)};
 }
@@ -449,7 +471,7 @@ function gitBits(g){
   if (g.dirty) bits.push(`${g.dirty} fil${g.dirty>1?'er':''} ikke committet`);
   if (g.ahead) bits.push(`${g.ahead} commit${g.ahead>1?'s':''} ikke pushet`);
   else if (!g.upstream) bits.push('ikke pushet');
-  if (g.behind) bits.push(`${g.behind} bak`);
+  if (g.behind) bits.push(`${g.behind} commit${g.behind>1?'s':''} bak origin`);
   return bits;
 }
 function progress(a){
@@ -511,7 +533,7 @@ function render(){
   const byName = (x,y) => label(x).localeCompare(label(y), 'no');
   const order = S.sort==='name' ? byName : recent;
   g.need.sort(S.sort==='name' ? byName : (x,y)=>t(x.statusSince)-t(y.statusSince)); // lengst ventende først
-  g.working.sort(order); g.done.sort(order); g.old.sort(order);
+  g.working.sort(order); g.done.sort(order); g.old.sort(S.sort==='name' ? byName : (x,y) => t(y.updated)-t(x.updated)); // arkivet viser siste aktivitet
   // Søk: en tråd vises hvis økta eller en av undersesjonene treffer.
   const q = S.q.trim().toLowerCase();
   const hit = a => [label(a), a.project, a.task, a.step, String(a.lastMessage||'').slice(0,400)].some(x => String(x||'').toLowerCase().includes(q)) || shown(a).some(hit);
@@ -528,7 +550,8 @@ function render(){
   else if (w){ h1 = w===1 ? '1 agent jobber.' : `${w} agenter jobber.`; sub = d ? `${d} er ferdig${d>1?'e':''}. Ingen trenger deg.` : 'Ingen trenger deg.'; }
   else if (d){ h1 = 'Alle er ferdige.'; sub = 'Ingen jobber akkurat nå.'; }
   else { h1 = 'Alt er stille.'; sub = ''; }
-  if (q){ const vis = top.filter(a => !isHidden(a)).length, nhit = g.need.length + g.working.length + g.done.length; sub = `søket viser ${nhit} av ${vis} tråd${vis===1?'':'er'}`; }
+  const oldHits = q ? g.old.filter(hit) : [];
+  if (q){ const nhit = g.need.length + g.working.length + g.done.length; h1 = nhit ? `${nhit} treff.` : 'Ingen treff.'; sub = n ? `${n} trenger deg uansett` : ''; if (oldHits.length) sub = [sub, `${oldHits.length} i arkivet`].filter(Boolean).join(', '); }
   const head = `<h1>${h1}</h1>${sub?`<p>${sub.charAt(0).toUpperCase()+sub.slice(1)}${sub.endsWith('.')?'':'.'}</p>`:''}`;
   if ($('#headline').innerHTML !== head){
     const was = $('#headline h1')?.textContent;
@@ -551,18 +574,20 @@ function render(){
       byProj.set(k, [...(byProj.get(k) || []), a]);
     }
     const groups = [...byProj].map(([k, list]) => ({ k, list: list.sort((x,y) => needs(y)-needs(x) || order(x,y)), need: list.some(needs), first: Math.min(...list.map(a => t(a.started))) }));
-    groups.sort((x,y) => (S.gsort==='started' ? x.first-y.first : 0) || x.k.localeCompare(y.k, 'no'));
+    // Unntak fra fast rekkefølge: grupper der noen trenger deg, står øverst. Det er det boardet er til for.
+    groups.sort((x,y) => y.need-x.need || (S.gsort==='started' ? x.first-y.first : 0) || x.k.localeCompare(y.k, 'no'));
     html = groups.map(x => grp(x.k, x.list, x.need ? 'attn' : '', '', {proj:false})).join('');
   } else {
     const bulk = g.done.length > 1 ? `<button class="bulk" data-act="archive-done">Arkiver alle</button>` : '';
     html = grp('Trenger deg', g.need, 'attn') + grp('Jobber', g.working) + grp('Ferdig', g.done, '', bulk);
   }
+  if (oldHits.length) html += grp('I arkivet', oldHits);
   S.old = g.old;
   const ab = $('#arch-btn');
   ab.hidden = !g.old.length;
   ab.innerHTML = `${icon('archive')}${g.old.length}`;
   ab.ariaLabel = ab.title = `Arkiv, ${g.old.length} agent${g.old.length===1?'':'er'}`;
-  if (q && !g.need.length && !g.working.length && !g.done.length) html = `<p class="empty">Ingen agenter passer til «${esc(S.q.trim())}». <button class="link" data-act="find-clear">Tøm søket</button></p>`;
+  if (q && !g.need.length && !g.working.length && !g.done.length && !oldHits.length) html = `<p class="empty">Ingen agenter passer til «${esc(S.q.trim())}». <button class="link" data-act="find-clear">Tøm søket</button></p>`;
   if (!top.length) html = `<p class="empty">Start en Claude Code-økt, så dukker den opp her. Script og CI legger du til med <code>agent-status run</code>.</p>`;
   // Behold tastaturfokus når lista tegnes på nytt (skjer hvert 20. sekund).
   const f = document.activeElement, inList = f && $('#list').contains(f);
@@ -598,9 +623,13 @@ function render(){
       ? `<button class="mi" data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? `<button class="mi" data-act="testpush">Send testvarsel</button>` : ''}<div class="sep"></div>`
       : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p><div class="sep"></div>` : '')
     + `<p class="foot">Agent Board v${esc(PAGE_VERSION)}${S.update?.canUpdate ? ` · <button class="link" data-act="check">Se etter oppdatering</button>` : ''}</p>`
-    + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> neste og forrige, <kbd>n</kbd> neste som trenger deg, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>r</kbd> fortsetter i Terminal, <kbd>c</kbd> kopierer kommandoen, <kbd>/</kbd> søker, <kbd>Esc</kbd> lukker, <kbd>?</kbd> denne menyen</p>`;
+    + `<div class="keys">${seg('keys', 'Hurtigtaster', [['on','På'],['off','Av']])}${S.keys==='on' ? `<div style="margin-top:12px">${keyList()}</div>` : ''}</div>`
+    + `<details class="more"><summary>${icon('chev')}Hva betyr merkene?</summary>${legendHTML()}</details>`;
   // Tegn bare på nytt ved endring, så fokus i en åpen meny ikke forsvinner hvert 20. sekund.
   if ($('#menu-body').innerHTML !== menu) $('#menu-body').innerHTML = menu;
+  // Det tomme panelet på brede skjermer forklarer merkene og tastene til du velger en agent.
+  const idle = `<h2>Velg en agent</h2><p>Detaljene vises her. ${n ? `Trykk <kbd>n</kbd> for den som har ventet lengst.` : 'Ingen trenger deg nå.'}</p><h2>Merkene</h2>${legendHTML()}${S.keys==='on' ? `<h2>Taster</h2>${keyList()}` : ''}`;
+  if ($('#idle').innerHTML !== idle) $('#idle').innerHTML = idle;
   for (const [id, ts] of S.changed) if (Date.now()-ts > 1600) S.changed.delete(id);
   renderUpdate();
   if (S.open) renderSheet();
@@ -661,7 +690,8 @@ function renderSheet(){
   const tdMark = s => s==='completed' ? icon('check') : s==='in_progress' ? mark('working') : icon('todo');
   const arch = isHidden(a);
   const showNow = v==='working' || v==='need';
-  const nowText = v==='need' ? humanize(a.step) : a.step;
+  const nowText = humanize(a.step);
+  const askText = v==='need' ? nowText.replace(/^Spør deg: /, '') : '';
 
   // Tegn bare på nytt når noe i arket har endret seg (ellers lukkes «Flere detaljer» og fokus forsvinner).
   const sig = JSON.stringify([a, ks.map(k => [k.id, k.updated]), subs(a).map(k => [k.id, k.updated, isHidden(k)]), S.canResume, mobile(), arch, Math.floor(Date.now()/60e3)]);
@@ -684,11 +714,12 @@ function renderSheet(){
     ${gitBits(a.git)?`<div class="sh-git">${icon('branch')}<span>${esc(a.git.branch)}</span>${gitBits(a.git).length?gitBits(a.git).map(b=>`<span class="warn">· ${esc(b)}</span>`).join(''):'<span>· alt er pushet</span>'}</div>`:''}
     ${a.task?`<button class="sh-task${S.full===a.id?' full':''}" data-act="task" aria-expanded="${S.full===a.id}">${esc(a.task)}</button>${a.task.length>260?`<button class="link" data-act="task">${S.full===a.id?'Vis mindre':'Vis hele oppgaven'}</button>`:''}`:''}
 
-    ${showNow && nowText?`<div class="block"><h3>Akkurat nå</h3><div class="now">${esc(nowText)} <span>· ${ago(a.updated)}</span></div></div>`:''}
+    ${askText?`<div class="ask" role="note"><h3>${/^Spør deg: /.test(nowText) ? 'Spør deg' : 'Venter på deg'}</h3><p>${esc(askText)}</p></div>`:''}
+    ${v==='working' && nowText?`<div class="block"><h3>Akkurat nå</h3><div class="now">${esc(nowText)} <span>· ${ago(a.updated)}</span></div></div>`:''}
     ${failed && failed.detail?`<div class="block"><h3>Utdata fra ${esc(failed.name)}</h3><pre class="out">${esc(failed.detail)}</pre></div>`:''}
 
     <div class="actions">
-      ${isCC && S.canResume?`<button class="btn${v==='working'?' quiet':''}" data-act="resume">${mobile()?'Åpne i Terminal på Macen':'Fortsett i Terminal'}</button>`:''}
+      ${isCC && S.canResume?`<button class="btn${v==='working'||v==='need'?' quiet':''}" data-act="resume">${mobile()?'Åpne i Terminal på Macen':'Fortsett i Terminal'}</button>`:''}
       ${arch?`<button class="btn quiet" data-act="unarchive" data-id="${esc(a.id)}">${icon('restore')}Hent fram</button>`
         : canArchive(v)?`<button class="btn quiet" data-act="archive" data-id="${esc(a.id)}">${icon('archive')}Arkiver</button>`:''}
       ${isCC && !mobile()?`<button class="link" data-act="copy">Kopier kommando</button>`:''}
@@ -696,7 +727,7 @@ function renderSheet(){
     </div>
 
     ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><div class="bar"><i style="transform:scaleX(${ratio})"></i></div><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
-    ${a.lastMessage && v!=='need'?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`:'Siste svar'}</h3><div class="answer">${md(a.lastMessage)}</div></div>`:''}
+    ${a.lastMessage?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`: v==='need' ? 'Det den skrev' : v==='working' ? 'Forrige svar' : 'Siste svar'}</h3><div class="answer">${md(a.lastMessage)}</div></div>`:''}
     ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
     ${subs(a).length?`<div class="block kids"><h3>Undersesjoner</h3>${subs(a).map(k=>rowHTML(k,{kid:true, proj:false})).join('')}</div>`:''}
     ${sa.length?`<div class="block"><h3>Subagenter${saRun.length?`, ${saRun.length} jobber`:''}</h3>${saRun.length?`<ul class="sublist">${saRun.map(saLi).join('')}</ul>`:''}${saDone.length?`<details class="more" data-k="subdone"><summary>${icon('chev')}${saDone.length} ferdig${saDone.length>1?'e':''}</summary><ul class="sublist">${saDone.map(saLi).join('')}</ul></details>`:''}</div>`:''}
@@ -744,8 +775,9 @@ function log(a){
   return [a, ...kids(a)].flatMap(x => x.events.map(e => ({...e, who: x===a ? '' : x.name})))
     .sort((x,y) => t(y.ts)-t(x.ts)).slice(0,30);
 }
-function closeSheet(){ if (history.state?.sheet) history.back(); else dropSheet(); }
-addEventListener('popstate', dropSheet);
+// Lukk med en gang; tilbake i historikken skjer etterpå (history.back er treg og asynkron).
+function closeSheet(){ if (history.state?.sheet){ S.skipPop = true; dropSheet(); history.back(); } else dropSheet(); }
+addEventListener('popstate', () => { if (S.skipPop) S.skipPop = false; else dropSheet(); });
 function shq(s){ return "'" + String(s).replace(/'/g,"'\\''") + "'"; }
 // Utklippstavlen krever sikker tilkobling; uten den prøves den gamle måten med et skjult tekstfelt.
 async function copyText(s){
@@ -843,7 +875,7 @@ function beat(){
   const l = $('#live'); if (still() || Date.now()-(beat.t||0) < 1500) return;
   beat.t = Date.now(); l.classList.remove('beat'); void l.offsetWidth; l.classList.add('beat');
 }
-function setLive(on){ $('#live').className = 'live' + (on?' on':''); $('#live span').textContent = on ? 'Live' : 'Frakoblet'; }
+function setLive(on){ $('#live').className = 'live' + (on?' on':''); $('#live span').textContent = on ? 'Live' : 'Frakoblet, prøver igjen…'; }
 function connect(){
   if (ES) ES.close();
   const es = ES = new EventSource('/events');
@@ -860,7 +892,7 @@ function connect(){
       const prev = S.agents.get(msg.agent.id);
       S.agents.set(msg.agent.id, msg.agent);
       const nv = view(msg.agent);
-      if (prev && view(prev)!==nv){ S.changed.set(msg.agent.id, Date.now()); if (nv==='need'||nv==='error') say(`${label(msg.agent)}: ${STATUS[nv].label}. ${line(msg.agent, nv)}`); }
+      if (prev && view(prev)!==nv){ S.changed.set(msg.agent.id, Date.now()); if (['need','error','done'].includes(nv) && !hasParent(msg.agent)) say(`${label(msg.agent)}: ${STATUS[nv].label}. ${line(msg.agent, nv)}`); }
       beat();
       maybeNotify(prev, msg.agent);
       schedule();
@@ -934,9 +966,9 @@ $('#q').addEventListener('keydown', e => {
 // Taster: j/k flytter (og blar mellom agentene når detaljene er åpne), n hopper til neste som trenger deg.
 document.addEventListener('keydown', e => {
   if (e.key==='Escape' && S.open) return closeSheet();
-  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || S.keys==='off') return;
   if (e.key==='?'){ e.preventDefault(); return $('#menu').togglePopover(); }
-  if (e.key==='/' && !S.open){ e.preventDefault(); return openFind(); }
+  if (e.key==='/' && (!S.open || document.body.classList.contains('docked'))){ e.preventDefault(); return openFind(); }
   if (S.open==='archive'){
     const ar = [...$('#sheet').querySelectorAll('.row')], j = ar.indexOf(document.activeElement.closest?.('.row'));
     if (e.key==='j' || e.key==='k'){ e.preventDefault(); ar[j<0 ? 0 : Math.max(0, Math.min(ar.length-1, j + (e.key==='j'?1:-1)))]?.querySelector('.rm').focus(); }
@@ -955,7 +987,7 @@ document.addEventListener('keydown', e => {
     S.open ? openSheet(ids[j]) : go(j);
   }
   else if (S.open && e.key==='a') inSheet('[data-act="archive"],[data-act="unarchive"]');
-  else if (S.open && e.key==='r') inSheet('[data-act="resume"]');
+  else if (S.open && e.key==='R') inSheet('[data-act="resume"]'); // Shift: åpner Terminal på Macen, så ikke på en løs tast
   else if (S.open && e.key==='c') inSheet('[data-act="copy"]');
   else if (e.key==='a' && i>=0) rows[i].querySelector('.ib')?.click();
 });
