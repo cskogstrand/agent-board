@@ -1,6 +1,6 @@
 {
   "name": "agent-board",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Felles statusboard for Claude Code-agenter, script og CI – live fra en mappe med hendelsesfiler.",
   "license": "MIT",
   "private": true,
