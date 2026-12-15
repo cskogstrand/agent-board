@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDF0EB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141815" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Agenter">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icons/favicon-32.png">
+<title>Agenter</title>
+<style>
+@font-face{font-family:"Schibsted Grotesk";font-style:normal;font-display:swap;font-weight:400 900;src:url(/fonts/schibsted-grotesk-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Schibsted Grotesk";font-style:normal;font-display:swap;font-weight:400 900;src:url(/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+  --bg:#EDF0EB; --surface:#F8F9F6; --ink:#1D221F; --muted:#5F6761; --faint:#8E958F; --line:#D5DAD3;
+  --need:#B06A00; --working:#2D5BD0; --done:#2F7D4F; --error:#C2362B; --idle:#8A918B;
+  --font:"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141815; --surface:#1C211D; --ink:#E6EAE4; --muted:#A0A8A1; --faint:#6E766F; --line:#2B312C;
+  --need:#E8A63F; --working:#7499F3; --done:#62BE86; --error:#F06D61; --idle:#7C847D;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);-webkit-font-smoothing:antialiased;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--working);outline-offset:3px;border-radius:6px}
+
+.wrap{max-width:680px;margin:0 auto;padding:20px 20px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:15px}
+.brand{font-weight:650;color:var(--ink)}
+.live{display:flex;align-items:center;gap:7px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--error)}
+.live.on i{background:var(--done)}
+
+.headline{margin:44px 0 40px}
+h1,.sh-task{text-wrap:balance}
+.headline h1{font-size:clamp(36px,8vw,58px);line-height:1.02;letter-spacing:-.025em;font-weight:680;margin:0}
+.headline p{margin:10px 0 0;font-size:clamp(18px,3.6vw,22px);color:var(--muted);letter-spacing:-.005em}
+
+.group{margin:0 0 26px}
+.group h2{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 6px;padding-left:34px}
+.row{display:grid;grid-template-columns:22px 1fr auto;column-gap:12px;align-items:baseline;width:100%;text-align:left;
+  padding:10px 12px;margin:0 -12px;width:calc(100% + 24px);border-radius:12px}
+.row:hover{background:var(--surface)}
+.row.changed{animation:changed 1.6s ease-out}
+@keyframes changed{from{background:color-mix(in srgb,var(--c) 16%,var(--bg))}}
+.mark{align-self:center;justify-self:center;grid-row:1 / span 2}
+.name{font-weight:620;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.when{color:var(--faint);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.what{grid-column:2 / 4;color:var(--muted);font-size:15.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.need .what{color:var(--ink)}
+.prog{color:var(--faint);font-variant-numeric:tabular-nums}
+
+/* statusmerker: form + farge */
+.m{display:block;width:11px;height:11px;background:var(--c)}
+.m.diamond{transform:rotate(45deg);width:10px;height:10px;border-radius:2px}
+.m.dot{border-radius:50%}
+.m.ring{border-radius:50%;background:none;box-shadow:inset 0 0 0 2px var(--c)}
+.m.dash{height:2px;width:10px;border-radius:2px}
+.m.breathe{animation:breathe 2.2s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.55;transform:scale(.82)}}
+
+.more{color:var(--muted);font-size:15px;padding:8px 0 8px 34px}
+.more:hover{color:var(--ink)}
+.older .row{opacity:.62}
+
+.empty{color:var(--muted);font-size:17px;max-width:42ch}
+.empty code{font-size:14px;background:var(--surface);padding:2px 6px;border-radius:6px}
+
+.foot{margin-top:40px;padding-left:34px;color:var(--faint);font-size:14px}
+.foot button{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.foot button:hover{color:var(--ink)}
+
+/* detaljer */
+#scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 22%,transparent);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#scrim.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--bg);z-index:21;overflow:auto;
+  transform:translateX(102%);transition:transform .24s cubic-bezier(.2,.8,.2,1);
+  padding:max(18px,env(safe-area-inset-top)) 24px max(40px,env(safe-area-inset-bottom));box-shadow:-1px 0 0 var(--line)}
+#sheet.on{transform:none}
+.sh-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.close{font-size:15px;color:var(--muted);padding:6px 0}
+.close:hover{color:var(--ink)}
+.sh-name{font-size:30px;font-weight:680;letter-spacing:-.02em;line-height:1.1;margin:0}
+.sh-status{display:flex;align-items:center;gap:9px;margin-top:8px;color:var(--muted)}
+.sh-task{font-size:19px;line-height:1.4;margin:22px 0 0}
+.block{margin-top:28px}
+.block h3{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 8px}
+.now{font-size:16px}
+.now span{color:var(--faint)}
+.actions{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:26px}
+.btn{background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600}
+.btn:hover{opacity:.88}
+.link{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.link:hover{color:var(--ink)}
+.todos{list-style:none;margin:0;padding:0}
+.todos li{display:grid;grid-template-columns:22px 1fr;padding:4px 0;color:var(--muted)}
+.todos li.in_progress{color:var(--ink);font-weight:600}
+.todos li.completed{color:var(--faint)}
+.todos .t{justify-self:center;align-self:center}
+.answer{white-space:pre-wrap;font-size:16px;line-height:1.5;max-width:62ch}
+.kids .row{padding:10px 12px}
+pre.out{background:var(--surface);border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;margin:6px 0 0;color:var(--muted)}
+details.extra{margin-top:32px;border-top:1px solid var(--line);padding-top:14px}
+details.extra summary{cursor:pointer;color:var(--muted);font-size:15px;list-style:none}
+details.extra summary::-webkit-details-marker{display:none}
+details.extra summary::before{content:"+ "}
+details.extra[open] summary::before{content:"− "}
+details.extra summary:hover{color:var(--ink)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;font-size:14.5px;margin-top:16px}
+.kv dt{color:var(--faint)}
+.kv dd{margin:0;word-break:break-all;color:var(--muted)}
+.log{list-style:none;margin:0;padding:0;font-size:14.5px}
+.log li{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:3px 0;color:var(--muted)}
+.log time{color:var(--faint);font-variant-numeric:tabular-nums}
+.files{margin:0;padding-left:18px;color:var(--muted);font-size:14.5px;word-break:break-all}
+
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:15px}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="brand">Agenter</span><span class="live" id="live"><i></i><span>Kobler til…</span></span></div>
+  <div class="headline" id="headline"></div>
+  <main id="list"></main>
+  <div class="foot" id="foot"></div>
+</div>
+<div id="scrim"></div>
+<aside id="sheet" aria-modal="true" role="dialog"></aside>
+
+<script>
+const S = { agents:new Map(), open:null, canResume:false, showOlder:false, changed:new Set() };
+const HIST_H = 12;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const t = ts => Date.parse(ts) || 0;
+const mobile = () => matchMedia('(max-width:700px)').matches;
+
+// ---------- språk ----------
+function ago(ts){
+  const s = Math.max(0,(Date.now()-t(ts))/1000);
+  if (s<45) return 'nå';
+  if (s<3600) return Math.round(s/60)+' min';
+  if (s<86400) return Math.round(s/3600)+' t';
+  return Math.round(s/86400)+' d';
+}
+function clock(ts){ return new Date(ts).toLocaleTimeString('no',{hour:'2-digit',minute:'2-digit'}); }
+function humanize(step){
+  step = step || '';
+  let m;
+  if ((m = /needs your permission to use (\S+)/i.exec(step))) return `Vil bruke ${m[1]} og venter på godkjenning`;
+  if (/waiting for your input/i.test(step)) return 'Venter på svar fra deg';
+  return step.replace(/^Trenger godkjenning: /,'Vil gjøre: ');
+}
+const STATUS = {
+  need:   {label:'Trenger deg', shape:'diamond', c:'var(--need)'},
+  error:  {label:'Noe feilet',  shape:'diamond', c:'var(--error)'},
+  working:{label:'Jobber',      shape:'dot',     c:'var(--working)'},
+  done:   {label:'Ferdig',      shape:'ring',    c:'var(--done)'},
+  idle:   {label:'Klar',        shape:'ring',    c:'var(--idle)'},
+  ended:  {label:'Avsluttet',   shape:'dash',    c:'var(--idle)'},
+};
+const mark = (k, breathe) => `<span class="m ${STATUS[k].shape}${breathe?' breathe':''}" style="--c:${STATUS[k].c}"></span>`;
+
+// ---------- modell ----------
+function kids(a){ return [...S.agents.values()].filter(k => k.parent && (k.parent===a.id || k.parent===a.session_id)); }
+function hasParent(a){ return a.parent && S.agents.has(a.parent); }
+function failedKid(a){
+  return kids(a).filter(k => k.status==='error' && t(k.updated) >= t(a.taskStarted || a.started)).sort((x,y)=>t(y.updated)-t(x.updated))[0];
+}
+function isOld(a){ return a.status==='ended' || (Date.now()-t(a.updated)) > HIST_H*3600e3; }
+// Én status per agent, sett fra ditt perspektiv.
+function view(a){
+  if (isOld(a)) return 'ended';
+  if (a.status==='waiting' || a.status==='blocked') return 'need';
+  if (a.status==='error') return 'error';
+  if (a.status==='working') return 'working';
+  if (failedKid(a)) return 'error'; // agenten har stoppet, men noe den kjørte feilet
+  if (a.status==='done') return 'done';
+  return 'idle';
+}
+function line(a, v){
+  const fk = failedKid(a);
+  if (v==='need') return humanize(a.step) || 'Venter på deg';
+  if (fk && v==='error') return `${fk.name} feilet`;
+  if (v==='error') return a.step || 'Feilet';
+  if (a.task) return a.task;
+  if (v==='idle') return 'Klar for en oppgave';
+  return a.step || '';
+}
+function progress(a){
+  const td = a.todos || [];
+  if (!td.length || view(a)!=='working') return '';
+  return `${td.filter(x=>x.status==='completed').length}/${td.length}`;
+}
+
+// ---------- liste ----------
+function rowHTML(a){
+  const v = view(a);
+  const cls = (v==='need'||v==='error') ? 'need' : '';
+  const p = progress(a);
+  return `<button class="row ${cls} ${S.changed.has(a.id)?'changed':''}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}" aria-label="${esc(a.name)}: ${STATUS[v].label}">
+    <span class="mark">${mark(v, v==='working')}</span>
+    <span class="name">${esc(a.name)}</span>
+    <span class="when">${ago(a.updated)}</span>
+    <span class="what">${p?`<span class="prog">${p}</span>&ensp;`:''}${esc(line(a, v))}</span>
+  </button>`;
+}
+function render(){
+  const top = [...S.agents.values()].filter(a => !hasParent(a));
+  const g = {need:[],working:[],done:[],old:[]};
+  for (const a of top){
+    const v = view(a);
+    if (v==='need'||v==='error') g.need.push(a);
+    else if (v==='working') g.working.push(a);
+    else if (v==='ended') g.old.push(a);
+    else g.done.push(a);
+  }
+  const recent = (x,y) => t(y.updated)-t(x.updated);
+  g.need.sort((x,y)=>t(x.statusSince)-t(y.statusSince)); // lengst ventende først
+  g.working.sort(recent); g.done.sort(recent); g.old.sort(recent);
+
+  // Overskriften svarer på spørsmålet.
+  const n = g.need.length, w = g.working.length, d = g.done.length;
+  let h1, sub;
+  if (!top.length){ h1 = 'Ingen agenter ennå.'; sub = ''; }
+  else if (n){ h1 = n===1 ? '1 agent trenger deg.' : `${n} agenter trenger deg.`; sub = [w&&`${w} jobber`, d&&`${d} er ferdig${d>1?'e':''}`].filter(Boolean).join(', '); }
+  else if (w){ h1 = w===1 ? '1 agent jobber.' : `${w} agenter jobber.`; sub = d ? `${d} er ferdig${d>1?'e':''}. Ingen trenger deg.` : 'Ingen trenger deg.'; }
+  else if (d){ h1 = 'Alle er ferdige.'; sub = 'Ingen jobber akkurat nå.'; }
+  else { h1 = 'Alt er stille.'; sub = ''; }
+  $('#headline').innerHTML = `<h1>${h1}</h1>${sub?`<p>${sub.charAt(0).toUpperCase()+sub.slice(1)}${sub.endsWith('.')?'':'.'}</p>`:''}`;
+  document.title = n ? `(${n}) Agenter` : 'Agenter';
+
+  const grp = (title, list) => list.length ? `<section class="group"><h2>${title}</h2>${list.map(rowHTML).join('')}</section>` : '';
+  let html = grp('Trenger deg', g.need) + grp('Jobber', g.working) + grp('Ferdig', g.done);
+  if (g.old.length){
+    html += S.showOlder
+      ? `<section class="group older"><h2>Tidligere</h2>${g.old.map(rowHTML).join('')}<button class="more" data-act="older">Skjul tidligere</button></section>`
+      : `<button class="more" data-act="older">Vis ${g.old.length} tidligere</button>`;
+  }
+  if (!top.length) html = `<p class="empty">Start en Claude Code-økt, så dukker den opp her. Script og CI legger du til med <code>agent-status run</code>.</p>`;
+  $('#list').innerHTML = html;
+  $('#foot').innerHTML = notifSupported() ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>` : '';
+  S.changed.clear();
+  if (S.open) renderSheet();
+}
+
+// ---------- detaljer ----------
+function renderSheet(){
+  const a = S.agents.get(S.open);
+  const sheet = $('#sheet');
+  if (!a){ sheet.classList.remove('on'); $('#scrim').classList.remove('on'); return; }
+  const v = view(a);
+  const isCC = a.source==='claude-code';
+  const failed = view(a)==='error' ? failedKid(a) : null;
+  const ks = kids(a).filter(k => k!==failed).sort((x,y)=>t(y.updated)-t(x.updated));
+  const td = a.todos || [];
+  const doneN = td.filter(x=>x.status==='completed').length;
+  const tdMark = s => s==='completed' ? '✓' : s==='in_progress' ? mark('working') : '○';
+  const showNow = v==='working' || v==='need';
+  const nowText = v==='need' ? humanize(a.step) : a.step;
+
+  sheet.innerHTML = `
+    <div class="sh-top"><span></span><button class="close" data-act="close">Lukk</button></div>
+    <h2 class="sh-name">${esc(a.name)}</h2>
+    <div class="sh-status">${mark(v, v==='working')}<span>${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${clock(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
+    ${a.task?`<p class="sh-task">${esc(a.task)}</p>`:''}
+
+    ${showNow && nowText?`<div class="block"><h3>Akkurat nå</h3><div class="now">${esc(nowText)} <span>· ${ago(a.updated)}</span></div></div>`:''}
+    ${failed && failed.detail?`<div class="block"><h3>Utdata fra ${esc(failed.name)}</h3><pre class="out">${esc(failed.detail)}</pre></div>`:''}
+
+    ${isCC?`<div class="actions">
+      ${S.canResume?`<button class="btn" data-act="resume">Fortsett i Terminal</button>`:''}
+      <button class="link" data-act="copy">Kopier kommando</button>
+    </div>`:''}
+    ${!isCC && a.url?`<div class="actions"><a class="link" href="${esc(a.url)}" target="_blank" rel="noopener">Åpne jobben</a></div>`:''}
+
+    ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
+    ${a.lastMessage && ['done','idle','error'].includes(v)?`<div class="block"><h3>Siste svar</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
+    ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
+    ${ks.length?`<div class="block kids"><h3>Script og CI</h3>${ks.map(rowHTML).join('')}</div>`:''}
+
+    <details class="extra"><summary>Flere detaljer</summary>
+      ${a.files&&a.files.length?`<div class="block"><h3>Endrede filer</h3><ul class="files">${a.files.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
+      <div class="block"><h3>Aktivitet</h3><ul class="log">${a.events.slice().reverse().slice(0,30).map(e=>`<li><time>${clock(e.ts)}</time><span>${esc(humanize(e.step) || STATUS[e.status==='waiting'?'need':e.status]?.label || '')}</span></li>`).join('')}</ul></div>
+      ${a.tasks&&a.tasks.length>1?`<div class="block"><h3>Tidligere oppgaver</h3><ul class="files">${a.tasks.slice(1).map(x=>`<li>${esc(x.text)}</li>`).join('')}</ul></div>`:''}
+      <dl class="kv">
+        ${a.cwd?`<dt>Mappe</dt><dd>${esc(a.cwd)}</dd>`:''}
+        ${a.session_id?`<dt>Økt</dt><dd>${esc(a.session_id)}</dd>`:''}
+        <dt>Kilde</dt><dd>${esc({'claude-code':'Claude Code',script:'Script',ci:'CI'}[a.source]||a.source)}</dd>
+      </dl>
+      ${isCC && a.cwd && !mobile()?`<div class="actions"><a class="link" href="claude://code/new?folder=${encodeURIComponent(a.cwd)}">Ny økt i Claude-appen i denne mappen</a></div>`:''}
+    </details>`;
+  sheet.classList.add('on'); $('#scrim').classList.add('on');
+}
+function closeSheet(){ S.open=null; renderSheet(); }
+function shq(s){ return "'" + String(s).replace(/'/g,"'\\''") + "'"; }
+function toast(msg){ const d=document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.append(d); setTimeout(()=>d.remove(),2200); }
+
+// ---------- varsler ----------
+let SWREG = null, notifOn = false;
+function notifSupported(){ return 'Notification' in window && window.isSecureContext; }
+try { notifOn = localStorage.getItem('ab_notif')==='1' && notifSupported() && Notification.permission==='granted'; } catch {}
+async function toggleNotif(){
+  if (!notifOn && Notification.permission!=='granted'){ if (await Notification.requestPermission()!=='granted') return toast('Varsler ble ikke tillatt'); }
+  notifOn = !notifOn; try { localStorage.setItem('ab_notif', notifOn?'1':'0'); } catch {}
+  toast(notifOn ? 'Varsler er på' : 'Varsler er av'); render();
+}
+function maybeNotify(prev, a){
+  if (!notifOn || !prev || hasParent(a)) return;
+  const pv = view(prev), v = view(a);
+  if (pv===v || !['need','error','done'].includes(v)) return;
+  if (!document.hidden && document.hasFocus()) return;
+  const title = `${a.name}: ${STATUS[v].label.toLowerCase()}`;
+  const opts = { body: line(a, v), tag: a.id, data:{id:a.id}, icon:'/icons/icon-192.png', badge:'/icons/icon-192.png' };
+  if (SWREG) return SWREG.showNotification(title, opts).catch(()=>{});
+  try { const n = new Notification(title, opts); n.onclick = () => { focus(); S.open=a.id; renderSheet(); }; } catch {}
+}
+
+// ---------- PWA ----------
+if ('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('/sw.js').then(r => SWREG = r).catch(()=>{});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type==='open' && e.data.id){ S.open=e.data.id; renderSheet(); } });
+}
+function openFromHash(){
+  const m = /agent=([^&]+)/.exec(location.hash);
+  if (m && S.agents.has(decodeURIComponent(m[1]))){ S.open = decodeURIComponent(m[1]); history.replaceState(null,'',location.pathname); renderSheet(); }
+}
+
+// ---------- strøm ----------
+let ES = null, lastMsg = Date.now(), raf = 0;
+function schedule(){ if (!raf) raf = requestAnimationFrame(()=>{ raf=0; render(); }); }
+function setLive(on){ $('#live').className = 'live' + (on?' on':''); $('#live span').textContent = on ? 'Live' : 'Frakoblet'; }
+function connect(){
+  if (ES) ES.close();
+  const es = ES = new EventSource('/events');
+  es.onopen = () => setLive(true);
+  es.onerror = () => setLive(false);
+  es.onmessage = m => {
+    lastMsg = Date.now();
+    const msg = JSON.parse(m.data);
+    if (msg.type==='snapshot'){
+      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume;
+      render(); openFromHash();
+    } else if (msg.type==='agent'){
+      const prev = S.agents.get(msg.agent.id);
+      S.agents.set(msg.agent.id, msg.agent);
+      if (prev && view(prev)!==view(msg.agent)) S.changed.add(msg.agent.id);
+      maybeNotify(prev, msg.agent);
+      schedule();
+    } else if (msg.type==='remove'){
+      S.agents.delete(msg.id); if (S.open===msg.id) closeSheet(); schedule();
+    }
+  };
+}
+connect();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState==='visible' && (!ES || ES.readyState!==1 || Date.now()-lastMsg>30000)) connect();
+});
+setInterval(schedule, 20000);
+
+// ---------- interaksjon ----------
+document.addEventListener('click', async e => {
+  const act = e.target.closest('[data-act]');
+  if (act){
+    const a = S.agents.get(S.open), k = act.dataset.act;
+    if (k==='close') closeSheet();
+    if (k==='older'){ S.showOlder = !S.showOlder; render(); }
+    if (k==='notif') toggleNotif();
+    if (k==='copy' && a){
+      const cmd = `cd ${shq(a.cwd||'~')} && claude --resume ${a.session_id}`;
+      try { await navigator.clipboard.writeText(cmd); toast('Kommandoen er kopiert'); } catch { prompt('Kopier kommandoen:', cmd); }
+    }
+    if (k==='resume' && a){
+      const r = await fetch('/api/resume',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:a.id})}).then(r=>r.json()).catch(()=>({error:'Fikk ikke kontakt med Macen'}));
+      toast(r.ok ? 'Terminal åpnes på Macen' : r.error);
+    }
+    return;
+  }
+  const row = e.target.closest('.row');
+  if (row){ S.open = row.dataset.id; renderSheet(); }
+});
+$('#scrim').onclick = closeSheet;
+document.addEventListener('keydown', e => { if (e.key==='Escape' && S.open) closeSheet(); });
+</script>
+</body>
+</html>

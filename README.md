@@ -1,0 +1,82 @@
+# Agent Board
+
+Et felles statusboard for alle agentene dine. Hver agent skriver hendelser til en egen fil i `~/agent-status/`. En liten lokal server følger med på mappen og sender endringene live til nettsiden, uten at du trenger å laste den inn på nytt. Det trengs ingen avhengigheter, bare Node 18 eller nyere.
+
+## Kom i gang
+
+```bash
+cd agent-board
+npm link                 # gir kommandoene agent-board og agent-status
+node install.js          # legger hooks inn i ~/.claude/settings.json (tar backup først)
+agent-board --open       # http://localhost:4777
+```
+
+Nye Claude Code-økter dukker opp av seg selv. Økter som allerede kjører, må startes på nytt før de begynner å rapportere.
+
+Fjerne hooks igjen: `node install.js --remove`
+
+## Fra mobilen som app (Tailscale + PWA)
+
+Anbefalt oppsett er HTTPS via Tailscale. Det kreves for at appen kan installeres på Android, for at den skal virke uten nett, og for varsler.
+
+```bash
+agent-board up       # starter i bakgrunnen, deler via Tailscale og skriver ut mobil-lenken (+ QR med qrencode)
+agent-board status   # kjører den? er den delt?
+agent-board url      # vis lenken og QR-koden igjen
+agent-board down     # stopp alt
+```
+
+`up` gjør det samme som `agent-board` + `tailscale serve --bg 4777` + å slå opp nøkkelen. Har du `qrencode` (`brew install qrencode`), får du en QR-kode i terminalen som du kan skanne med mobilen. Serveren fortsetter å kjøre etter at du lukker terminalen, men ikke etter at Macen er startet på nytt.
+
+1. Åpne lenken fra `agent-board up` på mobilen.
+2. **iPhone:** trykk Del → «Legg til på Hjem-skjerm». **Android:** trykk ⋮ → «Installer app».
+3. Appen åpnes i fullskjerm med eget ikon og husker nøkkelen.
+
+Første gang `tailscale serve` kjøres, kan den be deg slå på HTTPS-sertifikater for tailneten. `--bg` gjør at oppsettet overlever omstart. Slå det av igjen med `tailscale serve --https=443 off`.
+
+Nøkkelen kreves også gjennom Tailscale. Har du ingen nøkkel, får du en innloggingsside der du kan lime den inn.
+
+Uten HTTPS (`agent-board --tailscale`, som gir `http://100.x.x.x:4777`) kan du fortsatt legge appen på Hjem-skjermen på iPhone, men den virker ikke uten nett, og du får ingen varsler.
+
+## Hva du ser
+
+- **Trenger deg:** agenten venter på godkjenning, har stilt deg et spørsmål, eller et script har feilet.
+- **Jobber:** viser hva agenten gjør nå. Har den vært stille i mer enn 5 minutter, står det «stille i …».
+- **Ferdig / klar:** viser Claudes siste svar.
+- **Tidligere:** avsluttede økter og økter som har vært inaktive i mer enn 12 timer.
+
+Trykker du på et kort, får du opp oppgaven, planen (todo-listen), Claudes siste svar, filene som er endret, script og CI-jobber agenten har startet, og en tidslinje.
+
+**Fortsett i Terminal** åpner Terminal på Macen med `claude --resume <økt-id>` i riktig mappe. Knappen virker også fra mobilen, men Terminal åpnes da på Macen. Claude-appen har ingen lenke som åpner en eksisterende samtale. Derfor åpner «Ny økt i Claude-appen her» en ny økt i samme mappe.
+
+Med 🔔 får du varsel når en agent trenger deg eller blir ferdig mens fanen ligger i bakgrunnen.
+
+## Script og CI som agenten kjører
+
+```bash
+agent-status run --name tester -- npm test
+agent-status run --name "CI #812" --source ci --url https://github.com/org/repo/actions/runs/812 -- gh run watch 812 --exit-status
+agent-status working "Migrerer database" --name migrering
+agent-status done --name migrering
+```
+
+`run` rapporterer at jobben starter og om den lykkes eller feiler, med varighet og de siste 25 linjene med utdata. Exit-koden sendes videre uendret. Jobben kobles automatisk til Claude-økten som jobber i samme mappe, så den vises inne på agentens kort. Tips: legg til en linje i `CLAUDE.md` om at tester og CI skal kjøres via `agent-status run`.
+
+## Format (for egne integrasjoner)
+
+Én JSON-linje per hendelse, i en fil per agent (`~/agent-status/<id>.jsonl`):
+
+```json
+{"ts":"2026-12-14T17:01:34Z","agent_id":"nightly-sync","name":"Nattlig sync","status":"working","task":"Synker kunder","step":"Side 3 av 10"}
+```
+
+`status` er én av `working`, `waiting`, `blocked`, `done`, `error`, `idle` eller `ended`. Feltene `detail`, `url`, `parent`, `project` og `todos` er valgfrie.
+
+Sletter du en fil, forsvinner agenten fra boardet. Gamle filer kan trygt ryddes bort.
+
+## Innstillinger
+
+| Variabel | Standard |
+|---|---|
+| `AGENT_STATUS_DIR` | `~/agent-status` |
+| `PORT` | `4777` |

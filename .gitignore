@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Logs and runtime
+*.log
+npm-debug.log*
+*.pid
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+.token
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDEs and editors
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+.fleet/
+.zed/
+.cursor/
+*.sublime-project
+*.sublime-workspace
+.project
+.settings/
+.classpath
+*.swp
+*.swo
+*~
+
+# Claude Code local settings
+.claude/settings.local.json

@@ -1,0 +1,17 @@
+{
+  "name": "agent-board",
+  "version": "0.1.0",
+  "description": "Felles statusboard for Claude Code-agenter, script og CI – live fra en mappe med hendelsesfiler.",
+  "license": "MIT",
+  "private": true,
+  "bin": {
+    "agent-board": "server.js",
+    "agent-status": "bin/agent-status.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "install-hooks": "node install.js",
+    "remove-hooks": "node install.js --remove"
+  },
+  "engines": { "node": ">=18" }
+}

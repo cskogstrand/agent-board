@@ -1,0 +1,319 @@
+#!/usr/bin/env node
+// Agent Board – lokal server som følger statusmappen og strømmer hendelser til nettsiden (SSE).
+//
+//   agent-board                 bare på denne Macen: http://localhost:4777
+//   agent-board --tailscale     også fra mobilen, men bare via Tailscale (anbefalt), krever nøkkel
+//   agent-board --lan           også fra mobilen på hjemmenettet og Tailscale, krever nøkkel
+//   agent-board --open          åpner nettleseren ved oppstart
+//   agent-board up|down|status|url   se agent-board --help
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { execFile } = require('child_process');
+const { DIR, ensureDir } = require('./lib/common');
+
+const args = process.argv.slice(2);
+
+// Underkommandoer: up / down / status / url
+const SUB = ['up', 'down', 'status', 'url'];
+if (args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
+  console.log(`Agent Board
+
+  agent-board up        start i bakgrunnen, del via Tailscale (HTTPS) og vis mobil-lenke + QR
+  agent-board down      stopp serveren og Tailscale-delingen
+  agent-board status    vis om den kjører og hvor
+  agent-board url       vis mobil-lenken og QR-koden igjen
+
+  agent-board           kjør i forgrunnen (bare lokalt)
+  agent-board --tailscale | --lan | --open`);
+  return;
+}
+if (SUB.includes(args[0])) {
+  require('./lib/ctl')[args[0]]().catch((e) => { console.error(e); process.exit(1); });
+  return;
+}
+const TS = args.includes('--tailscale');
+const LAN = args.includes('--lan') || TS;
+const PORT = Number(process.env.PORT) || 4777;
+const MAX_EVENTS = 80; // per agent
+const FEED_MAX = 400;
+
+ensureDir();
+
+// Tilgangsnøkkel for tilgang utenfra (mobil). Lagres så lenken på mobilen fortsetter å virke.
+const TOKEN_FILE = path.join(DIR, '.token');
+let TOKEN = '';
+try { TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch {}
+if (!TOKEN) { TOKEN = crypto.randomBytes(18).toString('base64url'); fs.writeFileSync(TOKEN_FILE, TOKEN, { mode: 0o600 }); }
+
+// ---------- tilstand ----------
+const agents = new Map();
+const files = new Map(); // filnavn -> { offset, rest }
+const feed = [];
+const clients = new Set();
+
+function newAgent(id, ev) {
+  return {
+    id, source: ev.source || 'script', name: ev.name || ev.project || id, project: ev.project,
+    status: 'idle', statusSince: ev.ts, started: ev.ts, updated: ev.ts,
+    task: '', taskStarted: null, tasks: [], step: '', detail: '', todos: [], files: [],
+    events: [], errors: 0,
+  };
+}
+
+function apply(fileId, ev, live) {
+  if (!ev || typeof ev !== 'object') return;
+  ev.ts = ev.ts || new Date().toISOString();
+  const id = ev.agent_id || ev.session_id || fileId;
+  let a = agents.get(id);
+  const isNew = !a;
+  if (!a) agents.set(id, (a = newAgent(id, ev)));
+  a.file = fileId;
+  a.updated = ev.ts;
+  for (const k of ['source', 'name', 'project', 'cwd', 'parent', 'url', 'transcript_path', 'session_id']) if (ev[k]) a[k] = ev[k];
+  if (a.source === 'claude-code' && ev.project) a.name = ev.project;
+  if (ev.task && ev.task !== a.task) {
+    a.task = ev.task; a.taskStarted = ev.ts; a.files = []; a.lastMessage = undefined;
+    a.tasks.unshift({ text: ev.task, ts: ev.ts }); a.tasks.length = Math.min(a.tasks.length, 6);
+  }
+  if (ev.status) {
+    if (ev.status !== a.status) a.statusSince = ev.ts;
+    a.status = ev.status;
+  }
+  if (ev.step) a.step = ev.step;
+  if (ev.detail !== undefined) a.detail = ev.detail;
+  if (Array.isArray(ev.todos)) a.todos = ev.todos;
+  if (ev.file && !a.files.includes(ev.file)) { a.files.push(ev.file); if (a.files.length > 40) a.files.shift(); }
+  if (ev.last_message) a.lastMessage = ev.last_message;
+  if (ev.exit_code !== undefined) a.exitCode = ev.exit_code;
+  if (ev.status === 'error') a.errors++;
+  const slim = { ts: ev.ts, status: ev.status, step: ev.step || (ev.task ? 'Ny oppgave: ' + ev.task : ''), kind: ev.kind };
+  a.events.push(slim);
+  if (a.events.length > MAX_EVENTS) a.events.splice(0, a.events.length - MAX_EVENTS);
+
+  const fItem = Object.assign({ id, name: a.name, source: a.source }, slim);
+  feed.push(fItem);
+  if (feed.length > FEED_MAX) feed.splice(0, feed.length - FEED_MAX);
+
+  if (live) {
+    broadcast({ type: 'agent', agent: a });
+    broadcast({ type: 'event', event: fItem, isNew });
+  }
+}
+
+function readFile(name, live) {
+  if (!name.endsWith('.jsonl') || name.startsWith('.')) return;
+  const full = path.join(DIR, name);
+  let st;
+  try { st = fs.statSync(full); } catch { files.delete(name); return; }
+  let f = files.get(name);
+  if (!f) files.set(name, (f = { offset: 0, rest: '' }));
+  if (st.size < f.offset) { f.offset = 0; f.rest = ''; } // filen ble tømt/rotert
+  if (st.size === f.offset) return;
+  const fd = fs.openSync(full, 'r');
+  const len = st.size - f.offset;
+  const b = Buffer.alloc(len);
+  fs.readSync(fd, b, 0, len, f.offset);
+  fs.closeSync(fd);
+  f.offset = st.size;
+  const text = f.rest + b.toString('utf8');
+  const lines = text.split('\n');
+  f.rest = lines.pop(); // ufullstendig siste linje venter til neste runde
+  const fileId = name.replace(/\.jsonl$/, '');
+  for (const l of lines) {
+    if (!l.trim()) continue;
+    try { apply(fileId, JSON.parse(l), live); } catch {}
+  }
+}
+
+function scan(live) {
+  let names = [];
+  try { names = fs.readdirSync(DIR); } catch {}
+  names.sort((x, y) => mtime(x) - mtime(y));
+  for (const n of names) readFile(n, live);
+  // Slettede filer: fjern agentene deres fra boardet.
+  for (const n of [...files.keys()]) {
+    if (names.includes(n)) continue;
+    files.delete(n);
+    const fid = n.replace(/\.jsonl$/, '');
+    for (const [id, a] of agents) if (a.file === fid) { agents.delete(id); if (live) broadcast({ type: 'remove', id }); }
+  }
+}
+function mtime(n) { try { return fs.statSync(path.join(DIR, n)).mtimeMs; } catch { return 0; } }
+
+scan(false);
+const pending = new Map();
+try {
+  fs.watch(DIR, (_evt, name) => {
+    if (!name) return scan(true);
+    clearTimeout(pending.get(name));
+    pending.set(name, setTimeout(() => { pending.delete(name); readFile(String(name), true); }, 40));
+  });
+} catch (e) { console.warn('fs.watch virker ikke her, bruker bare polling:', e.message); }
+setInterval(() => scan(true), 2000); // sikkerhetsnett om watch mister noe
+
+// ---------- SSE ----------
+function broadcast(msg) {
+  const data = 'data: ' + JSON.stringify(msg) + '\n\n';
+  for (const c of clients) c.write(data);
+}
+setInterval(() => { for (const c of clients) c.write('data: {"type":"ping"}\n\n'); }, 20000);
+
+// ---------- tilgang ----------
+function isLocal(req) {
+  const ra = req.socket.remoteAddress || '';
+  // Trafikk via en proxy (f.eks. tailscale serve) kommer fra 127.0.0.1, men er ikke lokal.
+  const proxied = req.headers['x-forwarded-for'] || req.headers['tailscale-user-login'] || req.headers['forwarded'];
+  return !proxied && (ra === '127.0.0.1' || ra === '::1' || ra === '::ffff:127.0.0.1');
+}
+function cookieToken(req) {
+  const m = /(?:^|;\s*)ab_token=([^;]+)/.exec(req.headers.cookie || '');
+  return m ? decodeURIComponent(m[1]) : '';
+}
+function authorized(req, url) {
+  if (isLocal(req) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return true;
+  const t = url.searchParams.get('token') || cookieToken(req) || req.headers['x-token'];
+  return !!t && t.length === TOKEN.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(TOKEN));
+}
+
+// ---------- fortsett økt i Terminal på Macen ----------
+function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+function resume(a, cb) {
+  if (process.platform !== 'darwin') return cb(new Error('Kun støttet på macOS'));
+  if (!a || a.source !== 'claude-code' || !/^[A-Za-z0-9-]{8,64}$/.test(a.session_id || '')) return cb(new Error('Ukjent økt'));
+  if (!a.cwd || !fs.existsSync(a.cwd)) return cb(new Error('Mappen finnes ikke lenger'));
+  const f = path.join(os.tmpdir(), `agent-board-resume-${a.session_id}.command`);
+  fs.writeFileSync(f, `#!/bin/zsh -l\ncd ${shq(a.cwd)} && exec claude --resume ${a.session_id}\n`, { mode: 0o755 });
+  execFile('open', [f], (err) => cb(err));
+}
+
+// ---------- HTTP ----------
+const PUB = path.join(__dirname, 'public');
+const INDEX = path.join(PUB, 'index.html');
+// Filer som må kunne hentes uten nøkkel (iOS/Android henter dem uten cookies). Inneholder ingen data.
+const PUBLIC_FILES = {
+  '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
+  '/icons/icon-192.png': ['icons/icon-192.png', 'image/png'],
+  '/icons/icon-512.png': ['icons/icon-512.png', 'image/png'],
+  '/icons/maskable-512.png': ['icons/maskable-512.png', 'image/png'],
+  '/icons/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
+  '/apple-touch-icon.png': ['icons/apple-touch-icon.png', 'image/png'],
+  '/favicon.ico': ['icons/favicon-32.png', 'image/png'],
+  '/icons/favicon-32.png': ['icons/favicon-32.png', 'image/png'],
+  '/fonts/schibsted-grotesk-latin-wght-normal.woff2': ['fonts/schibsted-grotesk-latin-wght-normal.woff2', 'font/woff2'],
+  '/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2': ['fonts/schibsted-grotesk-latin-ext-wght-normal.woff2', 'font/woff2'],
+};
+function manifest(withToken) {
+  return {
+    name: 'Agent Board',
+    short_name: 'Agenter',
+    description: 'Hva alle agentene dine jobber med, live.',
+    id: '/',
+    // Appen på hjemskjermen har egne cookies på iOS, så nøkkelen følger med i start-adressen.
+    start_url: withToken ? '/?token=' + encodeURIComponent(TOKEN) : '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'any',
+    background_color: '#EDF0EB',
+    theme_color: '#EDF0EB',
+    lang: 'no',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  };
+}
+const LOGIN_PAGE = `<!DOCTYPE html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>Agent Board</title>
+<style>body{margin:0;background:#0f1115;color:#e6e8ee;font:16px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}
+form{max-width:340px;width:100%}img{width:64px;border-radius:14px}input,button{width:100%;box-sizing:border-box;font:inherit;padding:12px;border-radius:10px;border:1px solid #2a2f3a;background:#171a21;color:inherit;margin-top:10px}
+button{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:600}p{color:#8b92a3;font-size:14px}</style></head>
+<body><form method="get" action="/"><img src="/icons/icon-192.png" alt=""><h2>Agent Board</h2>
+<p>Lim inn tilgangsnøkkelen som <code>agent-board</code> skrev ut (eller som ligger i <code>~/agent-status/.token</code>).</p>
+<input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tilgangsnøkkel" required><button>Logg inn</button></form></body></html>`;
+function send(res, code, body, type) {
+  res.writeHead(code, { 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (req.method === 'GET' && PUBLIC_FILES[url.pathname]) {
+    const [f, type] = PUBLIC_FILES[url.pathname];
+    return fs.readFile(path.join(PUB, f), (e, b) => {
+      if (e) return send(res, 404, { error: 'Ikke funnet' });
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': f === 'sw.js' ? 'no-cache' : 'public, max-age=86400' });
+      res.end(b);
+    });
+  }
+  const ok = authorized(req, url);
+  if (req.method === 'GET' && url.pathname === '/manifest.webmanifest') {
+    const withToken = ok && !isLocal(req);
+    return send(res, 200, manifest(withToken), 'application/manifest+json; charset=utf-8');
+  }
+  if (!ok) return send(res, 401, LOGIN_PAGE, 'text/html; charset=utf-8');
+
+  // Første besøk med ?token= setter en cookie, så lenken kan bokmerkes uten nøkkel.
+  if (url.searchParams.get('token')) {
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `ab_token=${encodeURIComponent(TOKEN)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`);
+    if (url.pathname === '/') { res.writeHead(302, { Location: '/' }); return res.end(); }
+  }
+
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    return fs.readFile(INDEX, (e, b) => (e ? send(res, 500, String(e)) : send(res, 200, b, 'text/html; charset=utf-8')));
+  }
+  if (req.method === 'GET' && url.pathname === '/events') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write('retry: 2000\n\n');
+    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, { agents: [...agents.values()] });
+  if (req.method === 'POST' && url.pathname === '/api/resume') {
+    const host = req.headers.host || '';
+    const origin = req.headers.origin;
+    let originHost = '';
+    try { originHost = origin ? new URL(origin).host : ''; } catch {}
+    if (origin && originHost !== host) return send(res, 403, { error: 'Feil opphav' });
+    let body = '';
+    req.on('data', (d) => { body += d; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      let id;
+      try { id = JSON.parse(body).id; } catch {}
+      resume(agents.get(id), (err) => (err ? send(res, 400, { error: err.message }) : send(res, 200, { ok: true })));
+    });
+    return;
+  }
+  send(res, 404, { error: 'Ikke funnet' });
+});
+
+const isTs = (ip) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip);
+const ipv4 = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+let hosts = ['127.0.0.1'];
+if (TS) {
+  const t = ipv4.filter(isTs);
+  if (!t.length) { console.error('Fant ingen Tailscale-adresse (100.x.x.x). Er Tailscale tilkoblet?'); process.exit(1); }
+  hosts = hosts.concat(t);
+} else if (LAN) hosts = ['0.0.0.0'];
+
+let pendingListen = hosts.length;
+for (const h of hosts) {
+  const srv = h === hosts[0] ? server : http.createServer(server.listeners('request')[0]);
+  srv.listen(PORT, h, () => { if (--pendingListen === 0) ready(); });
+}
+function ready() {
+  console.log(`Agent Board følger ${DIR}`);
+  console.log(`  Denne Macen:  http://localhost:${PORT}`);
+  if (LAN) {
+    for (const ip of ipv4.filter((ip) => !TS || isTs(ip))) console.log(`  ${isTs(ip) ? 'Tailscale:  ' : 'Hjemmenett: '}  http://${ip}:${PORT}/?token=${TOKEN}`);
+    console.log('  Åpne lenken én gang på mobilen – deretter husker den nøkkelen.');
+  }
+  if (args.includes('--open')) execFile('open', [`http://localhost:${PORT}`], () => {});
+}
