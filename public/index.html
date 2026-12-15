@@ -49,8 +49,17 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;str
 .pill{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--working);color:var(--bg);font-weight:600;font-size:14px;white-space:nowrap}
 .pill:hover{opacity:.88}
 .pill[disabled]{opacity:.6;cursor:progress}
-.ver{margin:8px 0 0}
-@media (max-width:520px){.top{flex-wrap:wrap}#upd:not(:empty){order:5;flex-basis:100%}}
+.top .ib{margin:0 -6px 0 -10px;width:auto;min-width:44px;gap:6px;padding:0 10px;color:var(--muted);display:flex;font-size:15px;font-variant-numeric:tabular-nums}
+.top .ib[hidden]{display:none}
+@media (max-width:520px){.top{flex-wrap:wrap;gap:12px}#upd:not(:empty){order:5;flex-basis:100%}}
+#menu{inset:auto;top:calc(env(safe-area-inset-top) + 56px);right:max(12px,calc((100vw - 680px)/2 + 12px));margin:0;width:min(320px,calc(100vw - 24px));
+  background:var(--surface);color:var(--ink);border:0;border-radius:14px;padding:14px 16px;font-size:15px;
+  box-shadow:inset 0 0 0 1px var(--line),0 10px 32px rgb(0 0 0 / .16)}
+#menu p{margin:0;color:var(--muted)}
+#menu .mi{display:flex;align-items:center;width:100%;min-height:44px;text-align:left;border-radius:10px;padding:0 10px;margin:0 -10px;width:calc(100% + 20px)}
+#menu .mi:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#menu .sep{border-top:1px solid var(--line);margin:10px 0}
+#menu .theme{width:max-content;margin-bottom:6px}
 .theme{display:flex;background:var(--surface);border-radius:12px;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
 .theme button{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;color:var(--faint);transition:color .15s,background .15s}
 .theme button:hover{color:var(--ink)}
@@ -101,16 +110,11 @@ h1,.sh-task{text-wrap:balance}
 .m.breathe{animation:breathe 2.2s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.55;transform:scale(.82)}}
 
-.more{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;padding:12px 0 12px 34px;min-height:44px}
-.more:hover{color:var(--ink)}
 
 .empty{color:var(--muted);font-size:17px;max-width:42ch}
 .empty code{font-size:14px;background:var(--surface);padding:2px 6px;border-radius:6px}
 
-.foot{margin-top:40px;padding-left:34px;color:var(--faint);font-size:14px}
-.foot button{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);padding:10px 0}
-.foot button:hover{color:var(--ink)}
-.keys{margin:8px 0 0}
+#menu .keys{font-size:14px;margin-top:6px}
 .keys kbd{font:12.5px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 @media not ((hover:hover) and (pointer:fine)){.keys{display:none}}
 
@@ -177,18 +181,22 @@ details.extra summary:hover{color:var(--ink)}
     <span class="brand">Agenter</span>
     <span id="upd"></span>
     <span class="live" id="live" role="status"><i></i><span>Kobler til…</span></span>
-    <div class="theme" id="theme" role="radiogroup" aria-label="Fargetema"></div>
+    <button class="ib" id="arch-btn" data-act="archive-open" hidden></button>
+    <button class="ib" popovertarget="menu" aria-label="Meny" title="Meny"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
   <div class="headline" id="headline"></div>
   <main id="list"></main>
-  <div class="foot" id="foot"></div>
+</div>
+<div id="menu" popover>
+  <div class="theme" id="theme" role="radiogroup" aria-label="Fargetema"></div>
+  <div id="menu-body"></div>
 </div>
 <div id="scrim"></div>
 <aside id="sheet" aria-modal="true" role="dialog" aria-labelledby="sh-name" inert></aside>
 
 <script>
 const PAGE_VERSION = '__VERSION__'; // settes av serveren
-const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, showOlder:false, changed:new Set() };
+const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Set() };
 const HIST_H = 12;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -334,11 +342,11 @@ function render(){
     ? `<section class="group ${cls}"><div class="gh"><h2>${title}</h2><span class="n">${list.length}</span>${extra}</div>${list.map(a=>rowHTML(a)).join('')}</section>` : '';
   const bulk = g.done.length > 1 ? `<button class="bulk" data-act="archive-done">Arkiver alle</button>` : '';
   let html = grp('Trenger deg', g.need, 'attn') + grp('Jobber', g.working) + grp('Ferdig', g.done, '', bulk);
-  if (g.old.length){
-    html += S.showOlder
-      ? grp('Arkiv', g.old, 'older') + `<button class="more" data-act="older" aria-expanded="true">${icon('archive')}Skjul arkivet</button>`
-      : `<button class="more" data-act="older" aria-expanded="false">${icon('archive')}Vis arkivet (${g.old.length})</button>`;
-  }
+  S.old = g.old;
+  const ab = $('#arch-btn');
+  ab.hidden = !g.old.length;
+  ab.innerHTML = `${icon('archive')}${g.old.length}`;
+  ab.ariaLabel = ab.title = `Arkiv, ${g.old.length} agent${g.old.length===1?'':'er'}`;
   if (!top.length) html = `<p class="empty">Start en Claude Code-økt, så dukker den opp her. Script og CI legger du til med <code>agent-status run</code>.</p>`;
   // Behold tastaturfokus når lista tegnes på nytt (skjer hvert 20. sekund).
   const f = document.activeElement, inList = f && $('#list').contains(f);
@@ -347,11 +355,14 @@ function render(){
   $('#list').innerHTML = html;
   if (inList) (fid ? $(`#list .row[data-id="${CSS.escape(fid)}"] ${fsel}`) : $(`#list ${fsel}`))?.focus();
   const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
-  $('#foot').innerHTML = (notifSupported()
-      ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? ` · <button data-act="testpush">Send testvarsel</button>` : ''}`
-      : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p>` : '')
-    + `<p class="ver">Agent Board v${esc(PAGE_VERSION)}${S.update?.canUpdate ? ` · <button data-act="check">Se etter oppdatering</button>` : ''}</p>`
+  const menu = '<div class="sep"></div>' + (notifSupported()
+      ? `<button class="mi" data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? `<button class="mi" data-act="testpush">Send testvarsel</button>` : ''}<div class="sep"></div>`
+      : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p><div class="sep"></div>` : '')
+    + (S.update?.canUpdate ? `<button class="mi" data-act="check">Se etter oppdatering</button>` : '')
+    + `<p>Agent Board v${esc(PAGE_VERSION)}</p>`
     + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> flytter, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>Esc</kbd> lukker</p>`;
+  // Tegn bare på nytt ved endring, så fokus i en åpen meny ikke forsvinner hvert 20. sekund.
+  if ($('#menu-body').innerHTML !== menu) $('#menu-body').innerHTML = menu;
   S.changed.clear();
   renderUpdate();
   if (S.open) renderSheet();
@@ -385,10 +396,19 @@ async function checkUpdate(){
 
 // ---------- detaljer ----------
 function renderSheet(){
-  const a = S.agents.get(S.open);
+  const a = S.agents.get(S.open), isArch = S.open==='archive';
   const sheet = $('#sheet');
-  sheet.inert = !a; $('.wrap').inert = !!a;
-  if (!a){ sheet.classList.remove('on'); $('#scrim').classList.remove('on'); return; }
+  sheet.inert = !a && !isArch; $('.wrap').inert = !sheet.inert;
+  if (sheet.inert){ sheet.classList.remove('on'); $('#scrim').classList.remove('on'); return; }
+  if (isArch){
+    const fa = sheet.contains(document.activeElement) && document.activeElement.closest('.row')?.dataset.id;
+    sheet.innerHTML = `<div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
+      <h2 class="sh-name" id="sh-name" tabindex="-1">Arkiv</h2>
+      <div class="block">${S.old.length ? S.old.map(x=>rowHTML(x)).join('') : '<p class="empty">Arkivet er tomt.</p>'}</div>`;
+    sheet.classList.add('on'); $('#scrim').classList.add('on');
+    if (fa) sheet.querySelector(`.row[data-id="${CSS.escape(fa)}"] .rm`)?.focus();
+    return;
+  }
   const v = view(a);
   const isCC = a.source==='claude-code';
   const failed = view(a)==='error' ? failedKid(a) : null;
@@ -439,7 +459,7 @@ function renderSheet(){
 }
 // Arket får en historikk-oppføring, så tilbake-gesten på mobil lukker det.
 function openSheet(id){
-  if (!S.agents.has(id)) return;
+  if (id!=='archive' && !S.agents.has(id)) return;
   const was = S.open; S.open = id; renderSheet();
   if (!was) history.pushState({sheet:1}, '');
   $('#sh-name')?.focus();
@@ -447,7 +467,7 @@ function openSheet(id){
 function dropSheet(){
   const id = S.open; if (!id) return;
   S.open = null; renderSheet();
-  $(`#list .row[data-id="${CSS.escape(id)}"] .rm`)?.focus();
+  (id==='archive' ? $('#arch-btn') : $(`#list .row[data-id="${CSS.escape(id)}"] .rm`))?.focus();
 }
 // Agentens egne hendelser flettet med script og CI den har startet, nyeste først.
 function log(a){
@@ -578,7 +598,7 @@ document.addEventListener('click', async e => {
   if (act){
     const a = S.agents.get(S.open), k = act.dataset.act;
     if (k==='close') closeSheet();
-    if (k==='older'){ S.showOlder = !S.showOlder; render(); }
+    if (k==='archive-open') openSheet('archive');
     if (k==='notif') toggleNotif();
     if (k==='testpush') testPush();
     if (k==='update') runUpdate();
