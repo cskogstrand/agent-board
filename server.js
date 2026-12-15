@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const { DIR, ensureDir } = require('./lib/common');
+const { DIR, ensureDir, oneLine } = require('./lib/common');
 
 const args = process.argv.slice(2);
 
@@ -42,6 +42,7 @@ const MAX_EVENTS = 80; // per agent
 const FEED_MAX = 400;
 
 ensureDir();
+const push = require('./lib/push').create(DIR);
 
 // Tilgangsnøkkel for tilgang utenfra (mobil). Lagres så lenken på mobilen fortsetter å virke.
 const TOKEN_FILE = path.join(DIR, '.token');
@@ -84,6 +85,7 @@ function apply(fileId, ev, live) {
     a.task = ev.task; a.taskStarted = ev.ts; a.files = []; a.lastMessage = undefined;
     a.tasks.unshift({ text: ev.task, ts: ev.ts }); a.tasks.length = Math.min(a.tasks.length, 6);
   }
+  const prevStatus = a.status;
   if (ev.status) {
     if (ev.status !== a.status) a.statusSince = ev.ts;
     a.status = ev.status;
@@ -104,9 +106,31 @@ function apply(fileId, ev, live) {
   if (feed.length > FEED_MAX) feed.splice(0, feed.length - FEED_MAX);
 
   if (live) {
+    if (ev.status && ev.status !== prevStatus && !isNew) notify(a);
     broadcast({ type: 'agent', agent: a });
     broadcast({ type: 'event', event: fItem, isNew });
   }
+}
+
+// ---------- push-varsler (virker også når appen på mobilen er lukket) ----------
+function humanize(step) {
+  const m = /needs your permission to use (\S+)/i.exec(step || '');
+  if (m) return `Vil bruke ${m[1]} og venter på godkjenning`;
+  if (/waiting for your input/i.test(step || '')) return 'Venter på svar fra deg';
+  return (step || '').replace(/^Trenger godkjenning: /, 'Vil gjøre: ');
+}
+function notify(a) {
+  if (!push.count()) return;
+  const parent = a.parent && [...agents.values()].find((p) => p !== a && (p.id === a.parent || p.session_id === a.parent));
+  let who = a, what, body;
+  if (parent) {
+    if (a.status !== 'error') return; // script/CI som lykkes, varsles ikke
+    who = parent; what = `${a.name} feilet`; body = a.step || 'Se utdata';
+  } else if (a.status === 'waiting' || a.status === 'blocked') { what = 'trenger deg'; body = humanize(a.step) || 'Venter på deg'; }
+  else if (a.status === 'error') { what = 'noe feilet'; body = a.step || 'Se detaljer'; }
+  else if (a.status === 'done') { what = 'ferdig'; body = a.lastMessage || a.task || ''; }
+  else return;
+  push.send({ title: `${who.name}: ${what}`, body: oneLine(body, 160), id: who.id }).catch(() => {});
 }
 
 function readFile(name, live) {
@@ -297,6 +321,17 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, { agents: [...agents.values()] });
   if (req.method === 'POST' && url.pathname === '/api/resume') {
     return postJson(req, res, (b) => resume(agents.get(b.id), (err) => (err ? send(res, 400, { error: err.message }) : send(res, 200, { ok: true }))));
+  }
+  if (req.method === 'GET' && url.pathname === '/api/push/key') return send(res, 200, { key: push.publicKey });
+  if (req.method === 'POST' && url.pathname === '/api/push/subscribe') {
+    return postJson(req, res, (b) => (push.subscribe(b) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'Ugyldig abonnement' })));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/push/unsubscribe') {
+    return postJson(req, res, (b) => { push.unsubscribe(b.endpoint); send(res, 200, { ok: true }); });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/push/test') {
+    return postJson(req, res, () => push.send({ title: 'Agent Board', body: 'Varsler virker.', id: '' })
+      .then((codes) => send(res, 200, { ok: codes.some((c) => c >= 200 && c < 300), codes })));
   }
   if (req.method === 'POST' && url.pathname === '/api/archive') {
     return postJson(req, res, (b) => {

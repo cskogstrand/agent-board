@@ -339,7 +339,10 @@ function render(){
   const fsel = inList && (f.classList.contains('ib') ? '.ib' : f.classList.contains('rm') ? '.rm' : `[data-act="${f.dataset.act}"]`);
   $('#list').innerHTML = html;
   if (inList) (fid ? $(`#list .row[data-id="${CSS.escape(fid)}"] ${fsel}`) : $(`#list ${fsel}`))?.focus();
-  $('#foot').innerHTML = (notifSupported() ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>` : '')
+  const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+  $('#foot').innerHTML = (notifSupported()
+      ? `<button data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? ` · <button data-act="testpush">Send testvarsel</button>` : ''}`
+      : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p>` : '')
     + `<p class="keys"><kbd>j</kbd> <kbd>k</kbd> flytter, <kbd>Enter</kbd> åpner, <kbd>a</kbd> arkiverer, <kbd>Esc</kbd> lukker</p>`;
   S.changed.clear();
   if (S.open) renderSheet();
@@ -426,7 +429,7 @@ function toast(msg, undo){
   document.body.append(d); setTimeout(()=>d.remove(), undo ? 8000 : 2200);
 }
 async function setArchived(ids, on, quiet){
-  const r = await fetch('/api/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids, archived:on})}).then(r=>r.json()).catch(()=>({error:'Fikk ikke kontakt med Macen'}));
+  const r = await post('/api/archive', {ids, archived:on});
   if (!r.ok) return toast(r.error || 'Kunne ikke arkivere');
   if (quiet) return;
   const what = ids.length===1 ? (S.agents.get(ids[0])?.name || 'Agenten') : `${ids.length} agenter`;
@@ -434,16 +437,50 @@ async function setArchived(ids, on, quiet){
 }
 
 // ---------- varsler ----------
-let SWREG = null, notifOn = false;
+// Med Web Push sender Macen varselet, så det kommer selv om appen er lukket (iPhone fryser appen i bakgrunnen).
+// Uten push (f.eks. http) varsler siden selv, men bare mens den er åpen.
+let SWREG = null, notifOn = false, pushSub = null;
 function notifSupported(){ return 'Notification' in window && window.isSecureContext; }
+const canPush = () => notifSupported() && 'serviceWorker' in navigator && 'PushManager' in window;
+const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({error:'Fikk ikke kontakt med Macen'}));
+const keyBytes = k => Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
 try { notifOn = localStorage.getItem('ab_notif')==='1' && notifSupported() && Notification.permission==='granted'; } catch {}
+async function subscribePush(){
+  const reg = await navigator.serviceWorker.ready;
+  const { key } = await fetch('/api/push/key').then(r=>r.json());
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:keyBytes(key) });
+  const r = await post('/api/push/subscribe', sub.toJSON());
+  if (!r.ok) throw new Error(r.error || 'Macen tok ikke imot abonnementet');
+  return sub;
+}
+// Ved oppstart: meld abonnementet på nytt (serveren kan ha mistet det), eller lag et hvis varsler alt er slått på.
+if (canPush()) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(async sub => {
+  if (sub) await post('/api/push/subscribe', sub.toJSON());
+  else if (notifOn) sub = await subscribePush();
+  if (sub){ pushSub = sub; notifOn = true; render(); }
+}).catch(()=>{});
 async function toggleNotif(){
-  if (!notifOn && Notification.permission!=='granted'){ if (await Notification.requestPermission()!=='granted') return toast('Varsler ble ikke tillatt'); }
+  if (!notifOn && Notification.permission!=='granted'){
+    if (await Notification.requestPermission()!=='granted') return toast('Varsler er ikke tillatt. Slå dem på i Innstillinger.');
+  }
+  if (canPush()){
+    try {
+      if (!notifOn) pushSub = await subscribePush();
+      else if (pushSub){
+        await post('/api/push/unsubscribe', { endpoint: pushSub.endpoint });
+        await pushSub.unsubscribe().catch(()=>{}); pushSub = null;
+      }
+    } catch (e) { return toast('Fikk ikke slått på varsler: ' + e.message); }
+  }
   notifOn = !notifOn; try { localStorage.setItem('ab_notif', notifOn?'1':'0'); } catch {}
   toast(notifOn ? 'Varsler er på' : 'Varsler er av'); render();
 }
+async function testPush(){
+  const r = await post('/api/push/test', {});
+  toast(r.ok ? 'Testvarsel sendt' : 'Testvarselet kom ikke fram' + (r.codes ? ` (${r.codes.join(', ')})` : ''));
+}
 function maybeNotify(prev, a){
-  if (!notifOn || !prev || hasParent(a)) return;
+  if (!notifOn || pushSub || !prev || hasParent(a)) return;
   const pv = view(prev), v = view(a);
   if (pv===v || !['need','error','done'].includes(v)) return;
   if (!document.hidden && document.hasFocus()) return;
@@ -505,6 +542,7 @@ document.addEventListener('click', async e => {
     if (k==='close') closeSheet();
     if (k==='older'){ S.showOlder = !S.showOlder; render(); }
     if (k==='notif') toggleNotif();
+    if (k==='testpush') testPush();
     if (k==='theme') applyTheme(act.dataset.theme);
     if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet(); setArchived([act.dataset.id], k==='archive'); }
     if (k==='archive-done'){

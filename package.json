@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "test": "node --test test/",
     "install-hooks": "node install.js",
     "remove-hooks": "node install.js --remove"
   },

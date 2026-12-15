@@ -55,7 +55,14 @@ Trykker du på et kort, får du opp oppgaven, planen (todo-listen), Claudes sist
 
 **Fortsett i Terminal** åpner Terminal på Macen med `claude --resume <økt-id>` i riktig mappe. Knappen virker også fra mobilen, men Terminal åpnes da på Macen. Claude-appen har ingen lenke som åpner en eksisterende samtale. Derfor åpner «Ny økt i Claude-appen her» en ny økt i samme mappe.
 
-Med 🔔 får du varsel når en agent trenger deg eller blir ferdig mens fanen ligger i bakgrunnen.
+## Varsler
+
+Trykk «Varsle meg når en agent trenger meg» nederst på siden. Macen sender da push-varsler (Web Push) når en agent trenger deg, blir ferdig, eller når noe feiler, også når appen på mobilen er lukket. «Send testvarsel» sjekker at det virker.
+
+- **iPhone:** krever iOS 16.4 eller nyere, HTTPS (`agent-board up`) og at appen er lagt på Hjem-skjermen og åpnet derfra. Slå på varsler for appen i Innstillinger.
+- Macen må ha internett: varslene går via Apples eller Googles push-tjeneste. Innholdet er kryptert.
+- Nøkkelparet ligger i `~/agent-status/.vapid.json` og abonnementene i `~/agent-status/.push.json`. Sletter du nøkkelfila, må varsler slås på igjen på hver enhet.
+- Uten HTTPS varsler siden bare mens den er åpen.
 
 ## Script og CI som agenten kjører
 
