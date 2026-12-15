@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#EDF0EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141815" media="(prefers-color-scheme: dark)">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('ab_theme')||'system'}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,102 +19,127 @@
 @font-face{font-family:"Schibsted Grotesk";font-style:normal;font-display:swap;font-weight:400 900;src:url(/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 :root{
-  --bg:#EDF0EB; --surface:#F8F9F6; --ink:#1D221F; --muted:#5F6761; --faint:#8E958F; --line:#D5DAD3;
-  --need:#B06A00; --working:#2D5BD0; --done:#2F7D4F; --error:#C2362B; --idle:#8A918B;
+  color-scheme:light dark;
+  --bg:light-dark(#EDF0EB,#141815); --surface:light-dark(#F8F9F6,#1C211D); --ink:light-dark(#1D221F,#E6EAE4);
+  --muted:light-dark(#5F6761,#A0A8A1); --faint:light-dark(#656C66,#8A928B); --line:light-dark(#D5DAD3,#2B312C);
+  --need:light-dark(#B06A00,#E8A63F); --working:light-dark(#2D5BD0,#7499F3); --done:light-dark(#2F7D4F,#62BE86);
+  --error:light-dark(#C2362B,#F06D61); --idle:light-dark(#8A918B,#7C847D);
+  --attn:color-mix(in srgb,var(--need) 9%,var(--bg));
   --font:"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#141815; --surface:#1C211D; --ink:#E6EAE4; --muted:#A0A8A1; --faint:#6E766F; --line:#2B312C;
-  --need:#E8A63F; --working:#7499F3; --done:#62BE86; --error:#F06D61; --idle:#7C847D;
-}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;accent-color:var(--working)}
+::selection{background:color-mix(in srgb,var(--working) 28%,transparent)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);-webkit-font-smoothing:antialiased;
+  scrollbar-color:var(--line) transparent;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--working);outline-offset:3px;border-radius:6px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-.wrap{max-width:680px;margin:0 auto;padding:20px 20px 48px}
-.top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:15px}
-.brand{font-weight:650;color:var(--ink)}
+.wrap{max-width:680px;margin:0 auto;padding:12px 20px 48px}
+.top{display:flex;align-items:center;gap:16px;color:var(--muted);font-size:15px;min-height:44px}
+.brand{font-weight:650;color:var(--ink);margin-right:auto}
 .live{display:flex;align-items:center;gap:7px}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--error)}
 .live.on i{background:var(--done)}
+.theme{display:flex;background:var(--surface);border-radius:12px;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.theme button{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;color:var(--faint);transition:color .15s,background .15s}
+.theme button:hover{color:var(--ink)}
+.theme button[aria-checked=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 14%,transparent)}
 
-.headline{margin:44px 0 40px}
+.headline{margin:40px 0 36px}
 h1,.sh-task{text-wrap:balance}
-.headline h1{font-size:clamp(36px,8vw,58px);line-height:1.02;letter-spacing:-.025em;font-weight:680;margin:0}
+.headline h1{font-size:clamp(34px,8vw,56px);line-height:1.02;letter-spacing:-.025em;font-weight:680;margin:0}
 .headline p{margin:10px 0 0;font-size:clamp(18px,3.6vw,22px);color:var(--muted);letter-spacing:-.005em}
 
-.group{margin:0 0 26px}
-.group h2{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 6px;padding-left:34px}
-.row{display:grid;grid-template-columns:22px 1fr auto;column-gap:12px;align-items:baseline;width:100%;text-align:left;
-  padding:10px 12px;margin:0 -12px;width:calc(100% + 24px);border-radius:12px}
+.group{margin:0 0 28px}
+.gh{display:flex;align-items:center;gap:10px;margin:0 0 4px;padding-left:34px;min-height:32px}
+.gh h2{font-size:15px;font-weight:600;color:var(--muted);margin:0}
+.gh .n{color:var(--faint);font-size:14px;font-variant-numeric:tabular-nums}
+.gh .bulk{margin-left:auto;font-size:14px;color:var(--muted);padding:6px 0}
+.gh .bulk:hover{color:var(--ink)}
+.group.attn{background:var(--attn);border-radius:18px;padding:12px 12px 8px;margin:0 -12px 32px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--need) 22%,transparent)}
+.group.attn .gh h2{color:var(--ink)}
+.group.attn .row:hover{background:color-mix(in srgb,var(--need) 8%,var(--surface))}
+
+.row{display:grid;grid-template-columns:1fr 46px;align-items:center;margin:0 -12px;border-radius:12px;transition:background .15s}
 .row:hover{background:var(--surface)}
 .row.changed{animation:changed 1.6s ease-out}
 @keyframes changed{from{background:color-mix(in srgb,var(--c) 16%,var(--bg))}}
+.rm{display:grid;grid-template-columns:22px 1fr auto;column-gap:12px;align-items:baseline;text-align:left;padding:11px 12px;min-width:0;border-radius:12px}
 .mark{align-self:center;justify-self:center;grid-row:1 / span 2}
 .name{font-weight:620;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .when{color:var(--faint);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .what{grid-column:2 / 4;color:var(--muted);font-size:15.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.need .what{color:var(--ink)}
+.attn .what{color:var(--ink)}
 .prog{color:var(--faint);font-variant-numeric:tabular-nums}
+.ib{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--faint);margin-right:2px}
+.ib:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+@media (hover:hover){.row .ib{opacity:0;transition:opacity .15s}.row:hover .ib,.row:focus-within .ib{opacity:1}}
 
 /* statusmerker: form + farge */
-.m{display:block;width:11px;height:11px;background:var(--c)}
-.m.diamond{transform:rotate(45deg);width:10px;height:10px;border-radius:2px}
+.m{display:block;width:12px;height:12px;background:var(--c)}
+.m.diamond{transform:rotate(45deg);width:11px;height:11px;border-radius:2px}
 .m.dot{border-radius:50%}
 .m.ring{border-radius:50%;background:none;box-shadow:inset 0 0 0 2px var(--c)}
-.m.dash{height:2px;width:10px;border-radius:2px}
+.m.dash{height:2px;width:11px;border-radius:2px}
 .m.breathe{animation:breathe 2.2s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.55;transform:scale(.82)}}
 
-.more{color:var(--muted);font-size:15px;padding:8px 0 8px 34px}
+.more{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;padding:12px 0 12px 34px;min-height:44px}
 .more:hover{color:var(--ink)}
-.older .row{opacity:.62}
+.older .row{opacity:.7}
+.older .row:hover{opacity:1}
 
 .empty{color:var(--muted);font-size:17px;max-width:42ch}
 .empty code{font-size:14px;background:var(--surface);padding:2px 6px;border-radius:6px}
 
 .foot{margin-top:40px;padding-left:34px;color:var(--faint);font-size:14px}
-.foot button{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.foot button{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);padding:10px 0}
 .foot button:hover{color:var(--ink)}
 
 /* detaljer */
-#scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 22%,transparent);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#scrim{position:fixed;inset:0;background:rgb(0 0 0 / .4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 #scrim.on{opacity:1;pointer-events:auto}
 #sheet{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--bg);z-index:21;overflow:auto;
-  transform:translateX(102%);transition:transform .24s cubic-bezier(.2,.8,.2,1);
-  padding:max(18px,env(safe-area-inset-top)) 24px max(40px,env(safe-area-inset-bottom));box-shadow:-1px 0 0 var(--line)}
+  transform:translateX(102%);transition:transform .24s var(--ease);
+  padding:max(12px,env(safe-area-inset-top)) 24px max(40px,env(safe-area-inset-bottom));box-shadow:-1px 0 0 var(--line),-12px 0 32px rgb(0 0 0 / .12)}
 #sheet.on{transform:none}
-.sh-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
-.close{font-size:15px;color:var(--muted);padding:6px 0}
+.sh-top{display:flex;justify-content:flex-end;align-items:center;margin:0 -10px 12px}
+.close{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--muted);padding:0 10px;min-height:44px}
 .close:hover{color:var(--ink)}
-.sh-name{font-size:30px;font-weight:680;letter-spacing:-.02em;line-height:1.1;margin:0}
+.sh-name{font-size:30px;font-weight:680;letter-spacing:-.02em;line-height:1.1;margin:0;overflow-wrap:anywhere}
 .sh-status{display:flex;align-items:center;gap:9px;margin-top:8px;color:var(--muted)}
 .sh-task{font-size:19px;line-height:1.4;margin:22px 0 0}
 .block{margin-top:28px}
 .block h3{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 8px}
 .now{font-size:16px}
 .now span{color:var(--faint)}
-.actions{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:26px}
-.btn{background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600}
+.actions{display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap;margin-top:26px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);padding:0 18px;min-height:44px;border-radius:12px;font-weight:600}
 .btn:hover{opacity:.88}
-.link{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.btn.quiet{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.quiet:hover{opacity:1;background:color-mix(in srgb,var(--ink) 6%,var(--surface))}
+.link{color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);padding:10px 0}
 .link:hover{color:var(--ink)}
 .todos{list-style:none;margin:0;padding:0}
-.todos li{display:grid;grid-template-columns:22px 1fr;padding:4px 0;color:var(--muted)}
+.todos li{display:grid;grid-template-columns:22px 1fr;column-gap:8px;padding:4px 0;color:var(--muted)}
 .todos li.in_progress{color:var(--ink);font-weight:600}
 .todos li.completed{color:var(--faint)}
-.todos .t{justify-self:center;align-self:center}
+.todos .t{justify-self:center;align-self:center;display:grid}
+.todos .t svg.i{width:16px;height:16px}
+.todos .completed .t{color:var(--done)}
 .answer{white-space:pre-wrap;font-size:16px;line-height:1.5;max-width:62ch}
-.kids .row{padding:10px 12px}
 pre.out{background:var(--surface);border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;margin:6px 0 0;color:var(--muted)}
-details.extra{margin-top:32px;border-top:1px solid var(--line);padding-top:14px}
-details.extra summary{cursor:pointer;color:var(--muted);font-size:15px;list-style:none}
+details.extra{margin-top:32px;border-top:1px solid var(--line);padding-top:6px}
+details.extra summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted);font-size:15px;list-style:none;min-height:44px}
 details.extra summary::-webkit-details-marker{display:none}
-details.extra summary::before{content:"+ "}
-details.extra[open] summary::before{content:"− "}
+details.extra summary svg{transition:transform .2s var(--ease)}
+details.extra[open] summary svg{transform:rotate(90deg)}
 details.extra summary:hover{color:var(--ink)}
 .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;font-size:14.5px;margin-top:16px}
 .kv dt{color:var(--faint)}
@@ -123,14 +149,22 @@ details.extra summary:hover{color:var(--ink)}
 .log time{color:var(--faint);font-variant-numeric:tabular-nums}
 .files{margin:0;padding-left:18px;color:var(--muted);font-size:14.5px;word-break:break-all}
 
-.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:15px}
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:16px;
+  background:var(--ink);color:var(--bg);padding:6px 8px 6px 16px;min-height:44px;border-radius:12px;z-index:30;font-size:15px;
+  box-shadow:0 6px 24px rgb(0 0 0 / .2);animation:toastin .22s var(--ease)}
+.toast button{font-weight:650;padding:0 10px;min-height:36px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><span class="brand">Agenter</span><span class="live" id="live"><i></i><span>Kobler til…</span></span></div>
+  <div class="top">
+    <span class="brand">Agenter</span>
+    <span class="live" id="live" role="status"><i></i><span>Kobler til…</span></span>
+    <div class="theme" id="theme" role="radiogroup" aria-label="Fargetema"></div>
+  </div>
   <div class="headline" id="headline"></div>
   <main id="list"></main>
   <div class="foot" id="foot"></div>
@@ -139,12 +173,39 @@ details.extra summary:hover{color:var(--ink)}
 <aside id="sheet" aria-modal="true" role="dialog"></aside>
 
 <script>
-const S = { agents:new Map(), open:null, canResume:false, showOlder:false, changed:new Set() };
+const S = { agents:new Map(), archived:{}, open:null, canResume:false, showOlder:false, changed:new Set() };
 const HIST_H = 12;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const t = ts => Date.parse(ts) || 0;
 const mobile = () => matchMedia('(max-width:700px)').matches;
+
+// ---------- ikoner (Lucide-stil, 24px rutenett) ----------
+const ICON = {
+  system:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  dark:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
+  restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  todo:'<circle cx="12" cy="12" r="7"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+};
+const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+
+// ---------- tema: system / lys / mørk ----------
+const THEMES = [['system','Følg systemet'],['light','Lys'],['dark','Mørk']];
+function applyTheme(th){
+  document.documentElement.dataset.theme = th;
+  try { localStorage.setItem('ab_theme', th); } catch {}
+  $('#theme').innerHTML = THEMES.map(([k,l]) => `<button role="radio" aria-checked="${k===th}" aria-label="${l}" title="${l}" data-act="theme" data-theme="${k}">${icon(k)}</button>`).join('');
+  // Statuslinjen på mobil følger valgt tema, ikke bare systemet.
+  const bg = getComputedStyle(document.body).backgroundColor;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = bg; m.removeAttribute('media'); });
+}
+applyTheme(document.documentElement.dataset.theme || 'system');
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(document.documentElement.dataset.theme));
 
 // ---------- språk ----------
 function ago(ts){
@@ -179,6 +240,9 @@ function failedKid(a){
   return kids(a).filter(k => k.status==='error' && t(k.updated) >= t(a.taskStarted || a.started)).sort((x,y)=>t(y.updated)-t(x.updated))[0];
 }
 function isOld(a){ return a.status==='ended' || (Date.now()-t(a.updated)) > HIST_H*3600e3; }
+// Arkivert til agenten får en ny hendelse; da dukker den opp igjen av seg selv.
+function isArchived(a){ const at = S.archived[a.id]; return !!at && t(at) >= t(a.updated); }
+const canArchive = v => v==='done' || v==='idle' || v==='error';
 // Én status per agent, sett fra ditt perspektiv.
 function view(a){
   if (isOld(a)) return 'ended';
@@ -205,25 +269,30 @@ function progress(a){
 }
 
 // ---------- liste ----------
-function rowHTML(a){
+function rowHTML(a, opt={}){
   const v = view(a);
-  const cls = (v==='need'||v==='error') ? 'need' : '';
   const p = progress(a);
-  return `<button class="row ${cls} ${S.changed.has(a.id)?'changed':''}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}" aria-label="${esc(a.name)}: ${STATUS[v].label}">
-    <span class="mark">${mark(v, v==='working')}</span>
-    <span class="name">${esc(a.name)}</span>
-    <span class="when">${ago(a.updated)}</span>
-    <span class="what">${p?`<span class="prog">${p}</span>&ensp;`:''}${esc(line(a, v))}</span>
-  </button>`;
+  const arch = isArchived(a);
+  const btn = opt.kid ? '' : arch
+    ? `<button class="ib" data-act="unarchive" data-id="${esc(a.id)}" aria-label="Hent fram ${esc(a.name)}" title="Hent fram">${icon('restore')}</button>`
+    : canArchive(v) ? `<button class="ib" data-act="archive" data-id="${esc(a.id)}" aria-label="Arkiver ${esc(a.name)}" title="Arkiver">${icon('archive')}</button>` : '';
+  return `<div class="row ${S.changed.has(a.id)?'changed':''}" data-id="${esc(a.id)}" style="--c:${STATUS[v].c}">
+    <button class="rm" aria-label="${esc(a.name)}: ${STATUS[v].label}. ${esc(line(a, v))}">
+      <span class="mark">${mark(v, v==='working')}</span>
+      <span class="name">${esc(a.name)}</span>
+      <span class="when">${ago(a.updated)}</span>
+      <span class="what">${p?`<span class="prog">${p}</span>&ensp;`:''}${esc(line(a, v))}</span>
+    </button>${btn}
+  </div>`;
 }
 function render(){
   const top = [...S.agents.values()].filter(a => !hasParent(a));
   const g = {need:[],working:[],done:[],old:[]};
   for (const a of top){
     const v = view(a);
-    if (v==='need'||v==='error') g.need.push(a);
+    if (isArchived(a) || v==='ended') g.old.push(a);
+    else if (v==='need'||v==='error') g.need.push(a);
     else if (v==='working') g.working.push(a);
-    else if (v==='ended') g.old.push(a);
     else g.done.push(a);
   }
   const recent = (x,y) => t(y.updated)-t(x.updated);
@@ -241,12 +310,14 @@ function render(){
   $('#headline').innerHTML = `<h1>${h1}</h1>${sub?`<p>${sub.charAt(0).toUpperCase()+sub.slice(1)}${sub.endsWith('.')?'':'.'}</p>`:''}`;
   document.title = n ? `(${n}) Agenter` : 'Agenter';
 
-  const grp = (title, list) => list.length ? `<section class="group"><h2>${title}</h2>${list.map(rowHTML).join('')}</section>` : '';
-  let html = grp('Trenger deg', g.need) + grp('Jobber', g.working) + grp('Ferdig', g.done);
+  const grp = (title, list, cls='', extra='') => list.length
+    ? `<section class="group ${cls}"><div class="gh"><h2>${title}</h2><span class="n">${list.length}</span>${extra}</div>${list.map(a=>rowHTML(a)).join('')}</section>` : '';
+  const bulk = g.done.length > 1 ? `<button class="bulk" data-act="archive-done">Arkiver alle</button>` : '';
+  let html = grp('Trenger deg', g.need, 'attn') + grp('Jobber', g.working) + grp('Ferdig', g.done, '', bulk);
   if (g.old.length){
     html += S.showOlder
-      ? `<section class="group older"><h2>Tidligere</h2>${g.old.map(rowHTML).join('')}<button class="more" data-act="older">Skjul tidligere</button></section>`
-      : `<button class="more" data-act="older">Vis ${g.old.length} tidligere</button>`;
+      ? grp('Arkiv', g.old, 'older') + `<button class="more" data-act="older">Skjul arkivet</button>`
+      : `<button class="more" data-act="older">${icon('archive')}Vis arkivet (${g.old.length})</button>`;
   }
   if (!top.length) html = `<p class="empty">Start en Claude Code-økt, så dukker den opp her. Script og CI legger du til med <code>agent-status run</code>.</p>`;
   $('#list').innerHTML = html;
@@ -266,12 +337,13 @@ function renderSheet(){
   const ks = kids(a).filter(k => k!==failed).sort((x,y)=>t(y.updated)-t(x.updated));
   const td = a.todos || [];
   const doneN = td.filter(x=>x.status==='completed').length;
-  const tdMark = s => s==='completed' ? '✓' : s==='in_progress' ? mark('working') : '○';
+  const tdMark = s => s==='completed' ? icon('check') : s==='in_progress' ? mark('working') : icon('todo');
+  const arch = isArchived(a);
   const showNow = v==='working' || v==='need';
   const nowText = v==='need' ? humanize(a.step) : a.step;
 
   sheet.innerHTML = `
-    <div class="sh-top"><span></span><button class="close" data-act="close">Lukk</button></div>
+    <div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
     <h2 class="sh-name">${esc(a.name)}</h2>
     <div class="sh-status">${mark(v, v==='working')}<span>${failed ? esc(failed.name)+' feilet' : STATUS[v].label} · ${clock(failed ? failed.updated : (a.statusSince||a.updated))}</span></div>
     ${a.task?`<p class="sh-task">${esc(a.task)}</p>`:''}
@@ -279,18 +351,20 @@ function renderSheet(){
     ${showNow && nowText?`<div class="block"><h3>Akkurat nå</h3><div class="now">${esc(nowText)} <span>· ${ago(a.updated)}</span></div></div>`:''}
     ${failed && failed.detail?`<div class="block"><h3>Utdata fra ${esc(failed.name)}</h3><pre class="out">${esc(failed.detail)}</pre></div>`:''}
 
-    ${isCC?`<div class="actions">
-      ${S.canResume?`<button class="btn" data-act="resume">Fortsett i Terminal</button>`:''}
-      <button class="link" data-act="copy">Kopier kommando</button>
-    </div>`:''}
-    ${!isCC && a.url?`<div class="actions"><a class="link" href="${esc(a.url)}" target="_blank" rel="noopener">Åpne jobben</a></div>`:''}
+    <div class="actions">
+      ${isCC && S.canResume?`<button class="btn" data-act="resume">Fortsett i Terminal</button>`:''}
+      ${arch?`<button class="btn quiet" data-act="unarchive" data-id="${esc(a.id)}">${icon('restore')}Hent fram</button>`
+        : canArchive(v)?`<button class="btn quiet" data-act="archive" data-id="${esc(a.id)}">${icon('archive')}Arkiver</button>`:''}
+      ${isCC?`<button class="link" data-act="copy">Kopier kommando</button>`:''}
+      ${!isCC && a.url?`<a class="link" href="${esc(a.url)}" target="_blank" rel="noopener">Åpne jobben</a>`:''}
+    </div>
 
     ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
     ${a.lastMessage && ['done','idle','error'].includes(v)?`<div class="block"><h3>Siste svar</h3><div class="answer">${esc(a.lastMessage)}</div></div>`:''}
     ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
-    ${ks.length?`<div class="block kids"><h3>Script og CI</h3>${ks.map(rowHTML).join('')}</div>`:''}
+    ${ks.length?`<div class="block kids"><h3>Script og CI</h3>${ks.map(k=>rowHTML(k,{kid:true})).join('')}</div>`:''}
 
-    <details class="extra"><summary>Flere detaljer</summary>
+    <details class="extra"><summary>${icon('chev')}Flere detaljer</summary>
       ${a.files&&a.files.length?`<div class="block"><h3>Endrede filer</h3><ul class="files">${a.files.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:''}
       <div class="block"><h3>Aktivitet</h3><ul class="log">${a.events.slice().reverse().slice(0,30).map(e=>`<li><time>${clock(e.ts)}</time><span>${esc(humanize(e.step) || STATUS[e.status==='waiting'?'need':e.status]?.label || '')}</span></li>`).join('')}</ul></div>
       ${a.tasks&&a.tasks.length>1?`<div class="block"><h3>Tidligere oppgaver</h3><ul class="files">${a.tasks.slice(1).map(x=>`<li>${esc(x.text)}</li>`).join('')}</ul></div>`:''}
@@ -305,7 +379,19 @@ function renderSheet(){
 }
 function closeSheet(){ S.open=null; renderSheet(); }
 function shq(s){ return "'" + String(s).replace(/'/g,"'\\''") + "'"; }
-function toast(msg){ const d=document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.append(d); setTimeout(()=>d.remove(),2200); }
+function toast(msg, undo){
+  document.querySelectorAll('.toast').forEach(x=>x.remove());
+  const d=document.createElement('div'); d.className='toast'; d.setAttribute('role','status'); d.textContent=msg;
+  if (undo){ const b=document.createElement('button'); b.textContent='Angre'; b.onclick=()=>{ d.remove(); undo(); }; d.append(b); }
+  document.body.append(d); setTimeout(()=>d.remove(), undo ? 5000 : 2200);
+}
+async function setArchived(ids, on, quiet){
+  const r = await fetch('/api/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids, archived:on})}).then(r=>r.json()).catch(()=>({error:'Fikk ikke kontakt med Macen'}));
+  if (!r.ok) return toast(r.error || 'Kunne ikke arkivere');
+  if (quiet) return;
+  const what = ids.length===1 ? (S.agents.get(ids[0])?.name || 'Agenten') : `${ids.length} agenter`;
+  toast(on ? `${what} er arkivert` : `${what} er hentet fram`, () => setArchived(ids, !on, true));
+}
 
 // ---------- varsler ----------
 let SWREG = null, notifOn = false;
@@ -350,7 +436,7 @@ function connect(){
     lastMsg = Date.now();
     const msg = JSON.parse(m.data);
     if (msg.type==='snapshot'){
-      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume;
+      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.archived = msg.archived || {};
       render(); openFromHash();
     } else if (msg.type==='agent'){
       const prev = S.agents.get(msg.agent.id);
@@ -358,6 +444,8 @@ function connect(){
       if (prev && view(prev)!==view(msg.agent)) S.changed.add(msg.agent.id);
       maybeNotify(prev, msg.agent);
       schedule();
+    } else if (msg.type==='archived'){
+      S.archived = msg.archived || {}; schedule();
     } else if (msg.type==='remove'){
       S.agents.delete(msg.id); if (S.open===msg.id) closeSheet(); schedule();
     }
@@ -377,6 +465,12 @@ document.addEventListener('click', async e => {
     if (k==='close') closeSheet();
     if (k==='older'){ S.showOlder = !S.showOlder; render(); }
     if (k==='notif') toggleNotif();
+    if (k==='theme') applyTheme(act.dataset.theme);
+    if (k==='archive' || k==='unarchive'){ if (k==='archive' && act.closest('#sheet')) closeSheet(); setArchived([act.dataset.id], k==='archive'); }
+    if (k==='archive-done'){
+      const ids = [...S.agents.values()].filter(x => !hasParent(x) && !isArchived(x) && ['done','idle'].includes(view(x))).map(x=>x.id);
+      if (ids.length) setArchived(ids, true);
+    }
     if (k==='copy' && a){
       const cmd = `cd ${shq(a.cwd||'~')} && claude --resume ${a.session_id}`;
       try { await navigator.clipboard.writeText(cmd); toast('Kommandoen er kopiert'); } catch { prompt('Kopier kommandoen:', cmd); }
@@ -387,8 +481,8 @@ document.addEventListener('click', async e => {
     }
     return;
   }
-  const row = e.target.closest('.row');
-  if (row){ S.open = row.dataset.id; renderSheet(); }
+  const row = e.target.closest('.rm');
+  if (row){ S.open = row.parentElement.dataset.id; renderSheet(); }
 });
 $('#scrim').onclick = closeSheet;
 document.addEventListener('keydown', e => { if (e.key==='Escape' && S.open) closeSheet(); });

@@ -51,6 +51,10 @@ if (!TOKEN) { TOKEN = crypto.randomBytes(18).toString('base64url'); fs.writeFile
 
 // ---------- tilstand ----------
 const agents = new Map();
+// Arkiverte agenter: id -> tidspunkt. En hendelse etter dette tidspunktet henter agenten fram igjen (se index.html).
+const ARCHIVE_FILE = path.join(DIR, '.archived.json');
+let archived = {};
+try { archived = JSON.parse(fs.readFileSync(ARCHIVE_FILE, 'utf8')) || {}; } catch {}
 const files = new Map(); // filnavn -> { offset, rest }
 const feed = [];
 const clients = new Set();
@@ -139,7 +143,7 @@ function scan(live) {
     if (names.includes(n)) continue;
     files.delete(n);
     const fid = n.replace(/\.jsonl$/, '');
-    for (const [id, a] of agents) if (a.file === fid) { agents.delete(id); if (live) broadcast({ type: 'remove', id }); }
+    for (const [id, a] of agents) if (a.file === fid) { agents.delete(id); delete archived[id]; if (live) broadcast({ type: 'remove', id }); }
   }
 }
 function mtime(n) { try { return fs.statSync(path.join(DIR, n)).mtimeMs; } catch { return 0; } }
@@ -235,6 +239,20 @@ button{background:#4c8dff;border-color:#4c8dff;color:#fff;font-weight:600}p{colo
 <body><form method="get" action="/"><img src="/icons/icon-192.png" alt=""><h2>Agent Board</h2>
 <p>Lim inn tilgangsnøkkelen som <code>agent-board</code> skrev ut (eller som ligger i <code>~/agent-status/.token</code>).</p>
 <input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tilgangsnøkkel" required><button>Logg inn</button></form></body></html>`;
+// POST med JSON fra samme opphav (hindrer at andre nettsider kan trigge handlinger).
+function postJson(req, res, fn) {
+  const origin = req.headers.origin;
+  let originHost = '';
+  try { originHost = origin ? new URL(origin).host : ''; } catch {}
+  if (origin && originHost !== (req.headers.host || '')) return send(res, 403, { error: 'Feil opphav' });
+  let body = '';
+  req.on('data', (d) => { body += d; if (body.length > 4096) req.destroy(); });
+  req.on('end', () => {
+    let b = {};
+    try { b = JSON.parse(body) || {}; } catch {}
+    fn(b);
+  });
+}
 function send(res, code, body, type) {
   res.writeHead(code, { 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -270,26 +288,25 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 2000\n\n');
-    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), archived, dir: DIR, canResume: process.platform === 'darwin' }) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
   }
   if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, { agents: [...agents.values()] });
   if (req.method === 'POST' && url.pathname === '/api/resume') {
-    const host = req.headers.host || '';
-    const origin = req.headers.origin;
-    let originHost = '';
-    try { originHost = origin ? new URL(origin).host : ''; } catch {}
-    if (origin && originHost !== host) return send(res, 403, { error: 'Feil opphav' });
-    let body = '';
-    req.on('data', (d) => { body += d; if (body.length > 4096) req.destroy(); });
-    req.on('end', () => {
-      let id;
-      try { id = JSON.parse(body).id; } catch {}
-      resume(agents.get(id), (err) => (err ? send(res, 400, { error: err.message }) : send(res, 200, { ok: true })));
+    return postJson(req, res, (b) => resume(agents.get(b.id), (err) => (err ? send(res, 400, { error: err.message }) : send(res, 200, { ok: true }))));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/archive') {
+    return postJson(req, res, (b) => {
+      const ids = (Array.isArray(b.ids) ? b.ids : []).filter((id) => agents.has(id));
+      if (!ids.length) return send(res, 400, { error: 'Ukjent agent' });
+      const now = new Date().toISOString();
+      for (const id of ids) if (b.archived === false) delete archived[id]; else archived[id] = now;
+      try { fs.writeFileSync(ARCHIVE_FILE, JSON.stringify(archived)); } catch (e) { return send(res, 500, { error: 'Kunne ikke lagre arkivet' }); }
+      broadcast({ type: 'archived', archived });
+      send(res, 200, { ok: true });
     });
-    return;
   }
   send(res, 404, { error: 'Ikke funnet' });
 });

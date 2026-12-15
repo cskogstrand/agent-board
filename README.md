@@ -43,7 +43,11 @@ Uten HTTPS (`agent-board --tailscale`, som gir `http://100.x.x.x:4777`) kan du f
 - **Trenger deg:** agenten venter på godkjenning, har stilt deg et spørsmål, eller et script har feilet.
 - **Jobber:** viser hva agenten gjør nå. Har den vært stille i mer enn 5 minutter, står det «stille i …».
 - **Ferdig / klar:** viser Claudes siste svar.
-- **Tidligere:** avsluttede økter og økter som har vært inaktive i mer enn 12 timer.
+- **Arkiv:** skjult som standard. Her havner avsluttede økter, økter som har vært inaktive i mer enn 12 timer, og det du har arkivert selv.
+
+Ferdige agenter og agenter der noe feilet kan arkiveres med arkivknappen på raden, i detaljvisningen, eller med «Arkiver alle» på Ferdig-gruppen. Arkivet lagres i `~/agent-status/.archived.json`, så det er likt på Macen og mobilen. En arkivert agent dukker opp igjen av seg selv når den får en ny hendelse.
+
+Temaknappene øverst til høyre velger mellom system, lys og mørk. Valget huskes per enhet.
 
 Trykker du på et kort, får du opp oppgaven, planen (todo-listen), Claudes siste svar, filene som er endret, script og CI-jobber agenten har startet, og en tidslinje.
 
