@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const { DIR, ensureDir, oneLine, systemPrompt } = require('./lib/common');
+const { DIR, ensureDir, oneLine, systemPrompt, threadRoot } = require('./lib/common');
 
 const args = process.argv.slice(2);
 
@@ -151,16 +151,18 @@ function humanize(step) {
 }
 function notify(a) {
   if (!push.count()) return;
-  const parent = a.parent && [...agents.values()].find((p) => p !== a && (p.id === a.parent || p.session_id === a.parent));
+  const find = (id) => [...agents.values()].find((p) => p.id === id || p.session_id === id);
+  const parent = a.parent && find(a.parent);
   let who = a, what, body;
-  if (parent && a.source !== 'claude-code') { // undersesjoner varsles som vanlige økter
+  if (parent && parent !== a && a.source !== 'claude-code') { // undersesjoner varsles som vanlige økter
     if (a.status !== 'error') return; // script/CI som lykkes, varsles ikke
     who = parent; what = `${a.name} feilet`; body = a.step || 'Se utdata';
   } else if (a.status === 'waiting' || a.status === 'blocked') { what = 'trenger deg'; body = humanize(a.step) || 'Venter på deg'; }
   else if (a.status === 'error') { what = 'noe feilet'; body = a.step || 'Se detaljer'; }
   else if (a.status === 'done') { what = 'ferdig'; body = a.lastMessage || a.task || ''; }
   else return;
-  push.send({ title: `${who.name}: ${what}`, body: oneLine(body, 160), id: who.id }).catch(() => {});
+  // tag = trådens rot: et nytt varsel i samme tråd erstatter det forrige. id = agenten som trenger deg.
+  push.send({ title: `${who.name}: ${what}`, body: oneLine(body, 160), id: who.id, tag: threadRoot(who, find).id }).catch(() => {});
 }
 
 function readFile(name, live) {

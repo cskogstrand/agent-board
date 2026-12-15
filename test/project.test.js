@@ -29,3 +29,13 @@ test('finner forelderøkta til en økt appen startet', () => {
   assert.strictEqual(appParent('cli-alene', root), undefined);
   assert.strictEqual(appParent('cli-barn', path.join(root, 'finnes-ikke')), undefined);
 });
+
+test('trådens rot er øverste forelder, og sykler stopper', () => {
+  const { threadRoot } = require('../lib/common');
+  const all = [{ id: 'r' }, { id: 'm', parent: 'r' }, { id: 'b', parent: 'm' }, { id: 'x', parent: 'y' }, { id: 'y', parent: 'x' }];
+  const find = (id) => all.find((a) => a.id === id);
+  assert.strictEqual(threadRoot(all[2], find).id, 'r');
+  assert.strictEqual(threadRoot(all[0], find).id, 'r');
+  assert.ok(['x', 'y'].includes(threadRoot(all[3], find).id));
+  assert.strictEqual(threadRoot({ id: 'z', parent: 'ukjent' }, find).id, 'z');
+});
