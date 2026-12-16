@@ -73,6 +73,10 @@ function editedFile(h) {
   return undefined;
 }
 
+function isNew(transcript) {
+  try { return Date.now() - fs.statSync(transcript).birthtimeMs < 5 * 60e3; } catch { return false; }
+}
+
 async function handle(h) {
   const sid = h.session_id;
   if (!sid) return;
@@ -86,7 +90,8 @@ async function handle(h) {
   // Samtalenavnet (/rename eller appens tittel) ligger i transkriptet; les det bare ved sjeldne hendelser.
   const tr = ['SessionStart', 'UserPromptSubmit', 'Stop'].includes(h.hook_event_name) ? readTranscript(h.transcript_path) : {};
   if (tr.title) base.title = oneLine(tr.title, 120);
-  if (['SessionStart', 'UserPromptSubmit'].includes(h.hook_event_name)) base.parent = appParent(sid);
+  // Appen lagrer koblingen litt etter at økten starter, så prøv også ved verktøykall i en ny økt og ved Stop.
+  if (['SessionStart', 'UserPromptSubmit', 'Stop'].includes(h.hook_event_name) || (h.hook_event_name === 'PreToolUse' && isNew(h.transcript_path))) base.parent = appParent(sid);
   const sub = h.agent_type ? '[' + h.agent_type + '] ' : '';
   // Hendelser fra en subagent kommer med forelderens session_id, pluss agent_id/agent_type.
   if (h.agent_id || h.agent_type) base.sub = { id: String(h.agent_id || h.agent_type), type: h.agent_type || 'subagent' };

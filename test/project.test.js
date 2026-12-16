@@ -52,3 +52,23 @@ test('utenfor et repo: hjemmemappa og mapper rett under den vises som ~-sti', ()
     assert.strictEqual(projectName(path.join(home, 'projects', 'løs', 'src')), 'src');
   } finally { process.env.HOME = old; }
 });
+
+test('hooken finner forelderen når appen lagrer koblingen etter oppstart', () => {
+  const { spawnSync } = require('child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ab-sen-'));
+  const apps = path.join(root, 'apps'), org = path.join(apps, 'acc', 'org'), dir = path.join(root, 'status');
+  fs.mkdirSync(org, { recursive: true });
+  const transcript = path.join(root, 't.jsonl');
+  fs.writeFileSync(transcript, '');
+  const env = { ...process.env, HOME: root, AGENT_STATUS_DIR: dir, AGENT_BOARD_APP_SESSIONS: apps };
+  delete env.AGENT_BOARD_URL;
+  const hook = (hook_event_name, more) => {
+    spawnSync('node', [path.join(__dirname, '..', 'hooks', 'agent-board-hook.js')], { env, input: JSON.stringify({ session_id: 'cli-barn', cwd: root, transcript_path: transcript, hook_event_name, ...more }) });
+    return JSON.parse(fs.readFileSync(path.join(dir, 'cli-barn.jsonl'), 'utf8').trim().split('\n').pop());
+  };
+  assert.strictEqual(hook('SessionStart').parent, undefined);
+  fs.writeFileSync(path.join(org, 'local_p.json'), JSON.stringify({ cliSessionId: 'cli-forelder' }));
+  fs.writeFileSync(path.join(org, 'local_b.json'), JSON.stringify({ cliSessionId: 'cli-barn', spawnedFrom: { sessionId: 'local_p' } }));
+  assert.strictEqual(hook('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } }).parent, 'cli-forelder');
+  assert.strictEqual(hook('Stop').parent, 'cli-forelder');
+});
