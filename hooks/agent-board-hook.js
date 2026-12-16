@@ -157,6 +157,6 @@ async function handle(h) {
       break;
   }
   // Git-status etter hver tur (ikke for subagenter: samme mappe, og Stop for dem heter SubagentStop).
-  if (ev && ['Stop', 'SessionEnd'].includes(h.hook_event_name)) ev.git = gitStatus(h.cwd);
+  if (ev && ['Stop', 'SessionEnd'].includes(h.hook_event_name)) ev.git = await gitStatus(h.cwd);
   if (ev) await send(sid, Object.assign(base, ev));
 }

@@ -13,7 +13,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
-const { DIR, ensureDir, append, oneLine, systemPrompt, threadRoot, subagentDesc } = require('./lib/common');
+const { DIR, ensureDir, append, oneLine, systemPrompt, threadRoot, subagentDesc, gitStatus } = require('./lib/common');
 const { MAX_BODY, parseEvents } = require('./lib/ingest');
 const { applyPlan } = require('./lib/plan');
 const { needCount } = require('./lib/count');
@@ -248,6 +248,31 @@ function broadcast(msg) {
 }
 setInterval(() => { for (const c of clients) c.write('data: {"type":"ping"}\n\n'); }, 20000);
 
+// ---------- git-status ----------
+// Hooken sender git-status bare når en tur er ferdig. Commit og push skjer også utenfor økta (terminalen, en annen økt),
+// så spør git på nytt mens noen ser på. Ikke når hendelser kan komme utenfra: da er mappene kanskje på en annen maskin.
+let gitBusy = false;
+async function refreshGit() {
+  if (SERVER || INGEST_TOKEN || gitBusy || !clients.size) return;
+  gitBusy = true;
+  try {
+    for (const cwd of new Set([...agents.values()].filter((a) => a.git).map((a) => a.cwd))) {
+      const now = await gitStatus(cwd);
+      if (!now && fs.existsSync(cwd)) continue; // git feilet eller brukte for lang tid: behold det vi vet
+      for (const a of agents.values()) {
+        if (a.cwd !== cwd || !a.git) continue;
+        // Flere økter deler mappa: nye endringer er en annens, så antallet kan bare synke til økta selv melder noe nytt.
+        // shortcut: teller filer, ikke hvilke. Lagre filnavnene hvis andres filer fortsatt forvirrer.
+        const git = now && { ...now, dirty: Math.min(now.dirty, a.git.dirty) };
+        if (JSON.stringify(a.git) === JSON.stringify(git)) continue;
+        a.git = git; // undefined når mappa er slettet (en ryddet worktree)
+        broadcast({ type: 'agent', agent: a });
+      }
+    }
+  } finally { gitBusy = false; }
+}
+setInterval(refreshGit, 20000);
+
 // ---------- tilgang ----------
 function isLocal(req) {
   if (SERVER) return false; // en omvendt proxy på samme maskin ser også lokal ut
@@ -407,6 +432,7 @@ function handle(req, res) {
     res.write('retry: 2000\n\n');
     res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, update: updater.state(), dir: DIR, canResume: CAN_RESUME, settings: notifier.get(), canAway: notifier.canAway }) + '\n\n');
     clients.add(res);
+    refreshGit();
     req.on('close', () => clients.delete(res));
     return;
   }
