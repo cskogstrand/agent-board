@@ -222,6 +222,24 @@ details.more[open] summary svg{transform:rotate(90deg)}
 .ask{margin-top:22px;padding:14px 16px;border-radius:14px;background:var(--attn);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--need) 25%,transparent)}
 .ask h3{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--need)}
 .ask p{margin:0;font-size:18px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+/* innstillinger */
+.set{display:flex;align-items:center;gap:16px;min-height:52px;padding:8px 0}
+label.set{cursor:pointer}
+.set>span{flex:1;min-width:0}
+.set small{display:block;margin-top:1px;font-size:14px;color:var(--muted)}
+.set+.set{border-top:1px solid var(--line)}
+.set input[type=checkbox]{appearance:none;flex:none;width:46px;height:28px;margin:0;border-radius:14px;background:var(--idle);cursor:pointer;position:relative;transition:background .2s var(--ease)}
+.set input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:light-dark(#fff,#141815);transition:transform .2s var(--ease)}
+.set input[type=checkbox]:checked{background:var(--done)}
+.set input[type=checkbox]:checked::after{transform:translateX(18px)}
+.set input[type=checkbox]:focus-visible{border-radius:14px}
+.set input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
+.set input[type=time]{font:inherit;font-size:16px;font-variant-numeric:tabular-nums;color:var(--ink);min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.set.sub{flex-wrap:wrap;gap:8px 20px;border-top:0!important;padding-top:0}
+.set.sub>span{flex-basis:100%}
+.set.sub label{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.set[hidden],.link[hidden]{display:none}
+.block .hint{margin:-4px 0 8px;font-size:14px;color:var(--muted)}
 #idle{display:none}
 #idle h2{font-size:15px;font-weight:600;color:var(--ink);margin:0 0 6px}
 #idle p{margin:0 0 22px;max-width:40ch}
@@ -320,7 +338,7 @@ details.extra summary:hover{color:var(--ink)}
 
 <script>
 const PAGE_VERSION = '__VERSION__'; // settes av serveren
-const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, old:[], changed:new Map(), bar:{} };
+const S = { update:null, updating:false, agents:new Map(), shelf:{archived:{},kept:{}}, open:null, canResume:false, settings:{}, canAway:false, old:[], changed:new Map(), bar:{} };
 const HIST_H = 12;
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 S.group = pref('ab_group', 'status'); S.sort = pref('ab_sort', 'recent'); S.gsort = pref('ab_gsort', 'name'); S.density = pref('ab_density', 'comfy'); S.keys = pref('ab_keys', 'on'); S.q = '';
@@ -623,15 +641,12 @@ function render(){
     else if (!still() && Math.abs(dy) > 1) r.animate([{transform:`translateY(${dy}px)`}, {transform:'none'}], {duration:300, easing:ease});
   }
   if (inList) (fid ? $(`#list .row[data-id="${CSS.escape(fid)}"] ${fsel}`) : $(`#list ${fsel}`))?.focus();
-  const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
   const seg = (k, name, opts) => `<h3 id="lbl-${k}">${name}</h3><div class="seg" role="radiogroup" aria-labelledby="lbl-${k}">${opts.map(([v,l]) => `<button role="radio" aria-checked="${S[k]===v}" data-act="pref" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const menu = seg('group', 'Grupper etter', [['status','Status'],['project','Prosjekt']])
     + (S.group==='project' ? seg('gsort', 'Sorter grupper', [['name','Navn'],['started','Først startet']]) : '')
     + seg('sort', 'Sorter etter', [['recent','Siste endring'],['name','Navn']])
     + seg('density', 'Visning', [['comfy','Luftig'],['dense','Tett']])
-    + '<div class="sep"></div>' + (notifSupported()
-      ? `<button class="mi" data-act="notif">${notifOn ? 'Slå av varsler' : 'Varsle meg når en agent trenger meg'}</button>${pushSub ? `<button class="mi" data-act="testpush">Send testvarsel</button>` : ''}<div class="sep"></div>`
-      : ios ? `<p>Varsler på iPhone: legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.</p><div class="sep"></div>` : '')
+    + '<div class="sep"></div>' + `<button class="mi" data-act="settings">Innstillinger for varsler${notifOn ? '' : ' (av her)'}</button><div class="sep"></div>`
     + `<p class="foot">Agent Board v${esc(PAGE_VERSION)}${S.update?.canUpdate ? ` · <button class="link" data-act="check">Se etter oppdatering</button>` : ''}</p>`
     + `<div class="keys">${seg('keys', 'Hurtigtaster', [['on','På'],['off','Av']])}${S.keys==='on' ? `<div style="margin-top:12px">${keyList()}</div>` : ''}</div>`
     + `<details class="more"><summary>${icon('chev')}Hva betyr merkene?</summary>${legendHTML()}</details>`;
@@ -671,17 +686,61 @@ async function checkUpdate(){
   toast(u.available ? `v${u.latest} er tilgjengelig` : 'Du har nyeste versjon');
 }
 
+// ---------- innstillinger ----------
+// Tegnes én gang per åpning; etterpå oppdateres bare verdiene, så fokus og halvskrevne klokkeslett blir stående.
+function renderSettings(sheet, docked){
+  if (sheet.dataset.sig !== 'settings'){
+    const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+    const sw = (k, name, hint='') => `<label class="set"><span>${name}${hint ? `<small>${hint}</small>` : ''}</span><input type="checkbox" role="switch" data-set="${k}"></label>`;
+    const here = notifSupported() ? '' : ios ? 'Legg appen på Hjem-skjermen (Del → Legg til på Hjem-skjerm) og åpne den derfra.' : 'Krever HTTPS og en nettleser som støtter varsler.';
+    sheet.innerHTML = `<div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
+      <h2 class="sh-name" id="sh-name" tabindex="-1">Innstillinger for varsler</h2>
+      <div class="block"><h3>Denne enheten</h3>
+        <label class="set"><span>Vis varsler her${here ? `<small>${here}</small>` : ''}</span><input type="checkbox" role="switch" id="set-here" data-act="notif" ${here ? 'disabled' : ''}></label>
+        <button class="link" data-act="testpush" id="set-test">Send testvarsel</button></div>
+      <div class="block"><h3>Varsle meg når</h3><p class="hint">Dette og valgene under gjelder alle enhetene dine.</p>
+        ${sw('need', 'En agent trenger meg', 'Spørsmål, godkjenning eller en plan som venter')}
+        ${sw('error', 'Noe feiler', 'Også script og CI')}
+        ${sw('done', 'En agent er ferdig')}
+        <div class="set sub" id="set-min"><span id="lbl-min"><small>Bare hvis oppgaven tok minst</small></span><div class="seg" role="radiogroup" aria-labelledby="lbl-min">${[[0,'Alle'],[1,'1 min'],[5,'5 min'],[15,'15 min']].map(([v,l]) => `<button role="radio" data-act="min" data-v="${v}">${l}</button>`).join('')}</div></div>
+        ${sw('start', 'Noe nytt starter', 'Første oppgave i en ny samtale, eller et nytt script')}
+        ${sw('subs', 'Ta med undersesjoner', 'Gjelder ferdig og startet. Trenger en undersesjon deg, får du alltid vite det.')}</div>
+      <div class="block"><h3>Når det skal være stille</h3>
+        ${S.canAway ? sw('away', 'Vent mens jeg er ved Macen', 'Det som fortsatt trenger deg, varsles når Macen er låst eller ikke brukt på to minutter.') : ''}
+        ${sw('quiet', 'Stilletimer', 'Ingen varsler i dette tidsrommet. Etterpå får du ett samlet varsel.')}
+        <div class="set sub" id="set-hours"><label>Fra <input type="time" data-set="from" required></label><label>Til <input type="time" data-set="to" required></label></div></div>`;
+    sheet.dataset.sig = 'settings'; sheet.scrollTop = 0;
+  }
+  const s = S.settings;
+  $('#set-here').checked = notifOn; $('#set-test').hidden = !pushSub;
+  $('#set-min').hidden = !s.done; $('#set-hours').hidden = !s.quiet;
+  for (const x of sheet.querySelectorAll('[data-set]')){
+    if (x.type==='checkbox') x.checked = !!s[x.dataset.set];
+    else if (x!==document.activeElement && x.value!==s[x.dataset.set]) x.value = s[x.dataset.set];
+  }
+  for (const b of sheet.querySelectorAll('[data-act="min"]')) b.setAttribute('aria-checked', String(+b.dataset.v===s.minDone));
+  sheet.classList.add('on'); $('#scrim').classList.toggle('on', !docked);
+}
+async function saveSetting(k, v){
+  const old = S.settings[k];
+  S.settings[k] = v; renderSheet();
+  const r = await post('/api/settings', { [k]:v, tz:Intl.DateTimeFormat().resolvedOptions().timeZone || '' });
+  if (!r.ok){ S.settings[k] = old; renderSheet(); toast(r.error || 'Kunne ikke lagre'); }
+}
+
 // ---------- detaljer ----------
 function renderSheet(){
-  const a = S.agents.get(S.open), isArch = S.open==='archive';
+  const a = S.agents.get(S.open), isArch = S.open==='archive', isSet = S.open==='settings';
   const sheet = $('#sheet');
   // På brede skjermer står arket ved siden av lista, og lista er fortsatt i bruk.
-  const docked = !!a && wide();
+  const docked = (!!a || isSet) && wide();
   document.body.classList.toggle('docked', docked);
-  sheet.inert = !a && !isArch; $('.wrap').inert = !sheet.inert && !docked;
+  sheet.inert = !a && !isArch && !isSet; $('.wrap').inert = !sheet.inert && !docked;
   sheet.setAttribute('aria-modal', String(!docked));
   if (sheet.inert){ sheet.classList.remove('on'); $('#scrim').classList.remove('on'); sheet.dataset.sig = ''; return; }
+  if (isSet) return renderSettings(sheet, docked);
   if (isArch){
+    sheet.dataset.sig = '';
     const fa = sheet.contains(document.activeElement) && document.activeElement.closest('.row')?.dataset.id;
     sheet.innerHTML = `<div class="sh-top"><button class="close" data-act="close">${icon('close')}Lukk</button></div>
       <h2 class="sh-name" id="sh-name" tabindex="-1">Arkiv</h2>
@@ -766,7 +825,7 @@ function renderSheet(){
 matchMedia('(min-width:1240px)').addEventListener('change', () => { $('#sheet').dataset.sig = ''; renderSheet(); });
 // Arket får en historikk-oppføring, så tilbake-gesten på mobil lukker det.
 function openSheet(id){
-  if (id!=='archive' && !S.agents.has(id)) return;
+  if (id!=='archive' && id!=='settings' && !S.agents.has(id)) return;
   const was = S.open; S.open = id; renderSheet();
   // Bytter du agent med arket åpent (ofte med j/k), byttes innholdet uten animasjon: det skal gå fort.
   if (was && was!==id) $('#sheet').scrollTop = 0;
@@ -778,7 +837,7 @@ function dropSheet(){
   const id = S.open; if (!id) return;
   S.open = null; renderSheet();
   document.querySelectorAll('#list .row.sel').forEach(r => r.classList.remove('sel'));
-  (id==='archive' ? $('#arch-btn') : $(`#list .row[data-id="${CSS.escape(id)}"] .rm`))?.focus();
+  (id==='archive' ? $('#arch-btn') : id==='settings' ? $('[popovertarget=menu]') : $(`#list .row[data-id="${CSS.escape(id)}"] .rm`))?.focus();
 }
 // Agentens egne hendelser flettet med script og CI den har startet, nyeste først.
 function log(a){
@@ -837,7 +896,7 @@ if (canPush()) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscrip
 }).catch(()=>{});
 async function toggleNotif(){
   if (!notifOn && Notification.permission!=='granted'){
-    if (await Notification.requestPermission()!=='granted') return toast('Varsler er ikke tillatt. Slå dem på i Innstillinger.');
+    if (await Notification.requestPermission()!=='granted'){ render(); return toast('Varsler er ikke tillatt. Slå dem på for denne siden i nettleseren eller på enheten.'); }
   }
   if (canPush()){
     try {
@@ -846,7 +905,7 @@ async function toggleNotif(){
         await post('/api/push/unsubscribe', { endpoint: pushSub.endpoint });
         await pushSub.unsubscribe().catch(()=>{}); pushSub = null;
       }
-    } catch (e) { return toast('Fikk ikke slått på varsler: ' + e.message); }
+    } catch (e) { render(); return toast(`Fikk ikke slått ${notifOn ? 'av' : 'på'} varsler: ` + e.message); }
   }
   notifOn = !notifOn; try { localStorage.setItem('ab_notif', notifOn?'1':'0'); } catch {}
   toast(notifOn ? 'Varsler er på' : 'Varsler er av'); render();
@@ -855,15 +914,12 @@ async function testPush(){
   const r = await post('/api/push/test', {});
   toast(r.ok ? 'Testvarsel sendt' : 'Testvarselet kom ikke fram' + (r.codes ? ` (${r.codes.join(', ')})` : ''));
 }
-function maybeNotify(prev, a){
-  if (!notifOn || pushSub || !prev || hasParent(a)) return;
-  const pv = view(prev), v = view(a);
-  if (pv===v || !['need','error','done'].includes(v)) return;
-  if (!document.hidden && document.hasFocus()) return;
-  const title = `${label(a)}: ${STATUS[v].label.toLowerCase()}`;
-  const opts = { body: line(a, v), tag: a.id, data:{id:a.id}, icon:'/icons/icon-192.png', badge:'/icons/icon-192.png' };
-  if (SWREG) return SWREG.showNotification(title, opts).catch(()=>{});
-  try { const n = new Notification(title, opts); n.onclick = () => { focus(); openSheet(a.id); }; } catch {}
+// Uten push: serveren har avgjort at det skal varsles, siden viser det.
+function showNotif(m){
+  if (!notifOn || pushSub || (!document.hidden && document.hasFocus())) return;
+  const opts = { body:m.body, tag:m.tag, data:{id:m.id}, icon:'/icons/icon-192.png', badge:'/icons/icon-192.png' };
+  if (SWREG) return SWREG.showNotification(m.title, opts).catch(()=>{});
+  try { const n = new Notification(m.title, opts); n.onclick = () => { focus(); openSheet(m.id); }; } catch {}
 }
 
 // ---------- PWA ----------
@@ -896,7 +952,7 @@ function connect(){
     const msg = JSON.parse(m.data);
     if (msg.type==='snapshot'){
       S.synced = true; // før dette er tallet ukjent: la badgen fra siste varsel stå
-      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.shelf = msg.shelf || S.shelf; S.update = msg.update || null;
+      S.agents = new Map(msg.agents.map(a=>[a.id,a])); S.canResume = msg.canResume; S.settings = msg.settings || {}; S.canAway = !!msg.canAway; S.shelf = msg.shelf || S.shelf; S.update = msg.update || null;
       if (S.updating && S.update && S.update.version !== PAGE_VERSION) return location.reload();
       render(); openFromHash();
     } else if (msg.type==='agent'){
@@ -905,8 +961,11 @@ function connect(){
       const nv = view(msg.agent);
       if (prev && view(prev)!==nv){ S.changed.set(msg.agent.id, Date.now()); if (['need','error','done'].includes(nv) && !hasParent(msg.agent)) say(`${label(msg.agent)}: ${STATUS[nv].label}. ${line(msg.agent, nv)}`); }
       beat();
-      maybeNotify(prev, msg.agent);
       schedule();
+    } else if (msg.type==='notify'){
+      showNotif(msg.msg);
+    } else if (msg.type==='settings'){
+      S.settings = msg.settings; if (S.open==='settings') renderSheet();
     } else if (msg.type==='update'){
       S.update = msg.update; render();
     } else if (msg.type==='shelf'){
@@ -935,6 +994,8 @@ document.addEventListener('click', async e => {
     if (k==='archive-open') openSheet('archive');
     if (k==='pref' && act.dataset.k==='density' && document.startViewTransition && !still()){ S.density = act.dataset.v; try { localStorage.setItem('ab_density', S.density); } catch {} document.startViewTransition(render); return; }
     if (k==='pref'){ S[act.dataset.k] = act.dataset.v; try { localStorage.setItem('ab_'+act.dataset.k, act.dataset.v); } catch {} render(); $(`#menu [data-k="${act.dataset.k}"][aria-checked=true]`)?.focus(); }
+    if (k==='settings'){ $('#menu').hidePopover(); openSheet('settings'); }
+    if (k==='min') saveSetting('minDone', +act.dataset.v);
     if (k==='notif') toggleNotif();
     if (k==='testpush') testPush();
     if (k==='update') runUpdate();
@@ -968,6 +1029,12 @@ document.addEventListener('click', async e => {
   const row = e.target.closest('.rm');
   if (row) openSheet(row.parentElement.dataset.id);
 });
+document.addEventListener('change', e => {
+  const x = e.target, k = x.dataset.set;
+  if (k && (x.type==='checkbox' || x.value)) saveSetting(k, x.type==='checkbox' ? x.checked : x.value);
+});
+// Et tømt klokkeslett lagres ikke: vis det som gjelder når feltet forlates.
+document.addEventListener('focusout', e => { if (e.target.type==='time') setTimeout(renderSheet); });
 $('#scrim').onclick = closeSheet;
 $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
 $('#q').addEventListener('keydown', e => {

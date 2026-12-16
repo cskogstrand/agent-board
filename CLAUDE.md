@@ -10,6 +10,7 @@ Statusboard for Claude Code-agenter, script og CI. Node 18+, ingen avhengigheter
 
 - `lib/plan.js`: fremdrift. Oversetter `update_plan`, `wrap_up` og `TodoWrite` til `todos` (hele lista) eller `plan` (en endring som serveren bruker på lista). `kind: 'plan'` går ikke i aktivitetsloggen og endrer ikke `step`.
 - `lib/count.js`: antall tråder som trenger deg, sendt som `badge` i push. Speiler `view`/`isHidden`/`nested` i `index.html`; `test/count.test.js` kjører begge på de samme tilfellene.
+- `lib/notify.js`: innstillinger (`.settings.json`, `POST /api/settings`) og når et varsel sendes, venter eller droppes (type, stilletimer, om du er ved Macen via `ioreg`). `notify` i `server.js` lager varselet; `deliver` sender push og SSE-meldingen `notify`, som siden viser når den ikke har push. Ny innstilling: `DEFAULTS` (og `VALID` hvis den ikke er av/på) og `renderSettings` i `index.html`.
 - `lib/ingest.js`: validering for `POST /api/events`. Nytt felt i hooken eller `agent-status` må også inn i `FIELDS` der, ellers forsvinner det på en server. Skriver via `append`, så resten av serveren er lik lokalt og eksternt.
 - `send` i `lib/common.js`: poster til `AGENT_BOARD_URL` når den er satt, ellers (eller ved feil) lokal fil. Alt som leses fra disk, må leses i hooken; serveren kan stå på en annen maskin.
 - `Dockerfile`, `docker-compose.yml`: servermodus (`AGENT_BOARD_MODE=server`, `SERVER` i `server.js`). Funksjoner som virker på vertsmaskinen, skal være av der. Nye filer serveren trenger, må med i `COPY`.

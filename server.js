@@ -50,6 +50,11 @@ const FEED_MAX = 400;
 
 ensureDir();
 const push = require('./lib/push').create(DIR);
+const notifier = require('./lib/notify').create({
+  file: path.join(DIR, '.settings.json'),
+  presence: !SERVER && process.platform === 'darwin' ? require('./lib/notify').macPresence : null,
+  deliver: (msg) => { broadcast({ type: 'notify', msg }); return push.send({ ...msg, badge: needCount(agents, shelf) }).catch(() => {}); },
+});
 const updater = require('./lib/update').create(undefined, undefined, !SERVER);
 
 // Tilgangsnøkkel for tilgang utenfra (mobil). Lagres så lenken på mobilen fortsetter å virke.
@@ -94,6 +99,7 @@ function apply(fileId, ev, live) {
   // Eldre hendelser kan ha systemmeldinger som oppgave (hooken filtrerer dem nå).
   const sys = ev.task && systemPrompt(ev.task);
   if (sys) { ev.step = sys; delete ev.task; delete ev.kind; }
+  const first = isNew ? a.source !== 'claude-code' && ev.status === 'working' : !!ev.task && !a.tasks.length; // ny samtale eller jobb
   if (ev.task && ev.task !== a.task) {
     a.task = ev.task; a.taskStarted = ev.ts; a.files = []; a.lastMessage = undefined;
     a.tasks.unshift({ text: ev.task, ts: ev.ts }); a.tasks.length = Math.min(a.tasks.length, 6);
@@ -129,7 +135,8 @@ function apply(fileId, ev, live) {
   if (feed.length > FEED_MAX) feed.splice(0, feed.length - FEED_MAX);
 
   if (live) {
-    if (ev.status && ev.status !== prevStatus && !isNew) notify(a);
+    if (first && a.status === 'working') notify(a, true);
+    else if (ev.status && ev.status !== prevStatus && !isNew) notify(a);
     broadcast({ type: 'agent', agent: a });
     broadcast({ type: 'event', event: fItem, isNew });
   }
@@ -154,28 +161,34 @@ function subagent(a, ev) {
   if (ev.kind === 'tool' && ev.step) s.step = ev.step.replace(/^\[[^\]]*\] /, '');
 }
 
-// ---------- push-varsler (virker også når appen på mobilen er lukket) ----------
+// ---------- varsler (push virker også når appen på mobilen er lukket; lib/notify.js avgjør når) ----------
 function humanize(step) {
   const m = /needs your permission to use (\S+)/i.exec(step || '');
   if (m) return `Vil bruke ${m[1]} og venter på godkjenning`;
   if (/waiting for your input/i.test(step || '')) return 'Venter på svar fra deg';
   return (step || '').replace(/^Trenger godkjenning: /, 'Vil gjøre: ');
 }
-function notify(a) {
-  if (!push.count()) return;
+function notify(a, started) {
   const find = (id) => [...agents.values()].find((p) => p.id === id || p.session_id === id);
   const parent = a.parent && find(a.parent);
-  let who = a, what, body;
+  let who = a, what, body, kind;
   if (parent && parent !== a && a.source !== 'claude-code') { // undersesjoner varsles som vanlige økter
     if (a.status !== 'error') return; // script/CI som lykkes, varsles ikke
-    who = parent; what = `${a.name} feilet`; body = a.step || 'Se utdata';
-  } else if (a.status === 'waiting' || a.status === 'blocked') { what = 'trenger deg'; body = humanize(a.step) || 'Venter på deg'; }
-  else if (a.status === 'error') { what = 'noe feilet'; body = a.step || 'Se detaljer'; }
-  else if (a.status === 'done') { what = 'ferdig'; body = a.lastMessage || a.task || ''; }
+    who = parent; kind = 'error'; what = `${a.name} feilet`; body = a.step || 'Se utdata';
+  } else if (started) { kind = 'start'; what = 'startet'; body = a.task || a.step; }
+  else if (a.status === 'waiting' || a.status === 'blocked') { kind = 'need'; what = 'trenger deg'; body = humanize(a.step) || 'Venter på deg'; }
+  else if (a.status === 'error') { kind = 'error'; what = 'noe feilet'; body = a.step || 'Se detaljer'; }
+  else if (a.status === 'done') { kind = 'done'; what = 'ferdig'; body = a.lastMessage || a.task || ''; }
   else return;
   // tag = trådens rot: et nytt varsel i samme tråd erstatter det forrige. id = agenten som trenger deg.
-  push.send({ title: `${who.name}: ${what}`, body: oneLine(body, 160), id: who.id, tag: threadRoot(who, find).id, badge: needCount(agents, shelf) }).catch(() => {});
+  const since = a.statusSince, at = Date.parse(since);
+  notifier.add({
+    key: a.id, kind, at, sub: !!parent && parent !== a, took: at - Date.parse(a.taskStarted || a.started),
+    current: () => agents.get(a.id) === a && a.statusSince === since,
+    msg: { title: `${who.name}: ${what}`, body: oneLine(body, 160), id: who.id, tag: threadRoot(who, find).id },
+  }).catch((e) => console.warn('Varsel feilet', e.message));
 }
+setInterval(() => notifier.flush().catch((e) => console.warn('Varsel feilet', e.message)), 20000);
 
 function readFile(name, live) {
   if (!name.endsWith('.jsonl') || name.startsWith('.')) return;
@@ -392,7 +405,7 @@ function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 2000\n\n');
-    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, update: updater.state(), dir: DIR, canResume: CAN_RESUME }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ type: 'snapshot', agents: [...agents.values()], feed: feed.slice(-150), shelf, update: updater.state(), dir: DIR, canResume: CAN_RESUME, settings: notifier.get(), canAway: notifier.canAway }) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
@@ -411,6 +424,13 @@ function handle(req, res) {
   if (req.method === 'POST' && url.pathname === '/api/push/test') {
     return postJson(req, res, () => push.send({ title: 'Agent Board', body: 'Varsler virker.', id: '', badge: needCount(agents, shelf) })
       .then((codes) => send(res, 200, { ok: codes.some((c) => c >= 200 && c < 300), codes })));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/settings') {
+    return postJson(req, res, (b) => {
+      try { if (!notifier.set(b)) return send(res, 400, { error: 'Ugyldig innstilling' }); } catch { return send(res, 500, { error: 'Kunne ikke lagre innstillingene' }); }
+      broadcast({ type: 'settings', settings: notifier.get() });
+      send(res, 200, { ok: true });
+    });
   }
   if (req.method === 'POST' && url.pathname === '/api/update/check') {
     return postJson(req, res, () => checkUpdate().then((u) => send(res, 200, u)));

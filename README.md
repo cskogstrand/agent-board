@@ -75,7 +75,15 @@ Trykker du på et kort, får du opp oppgaven, planen (todo-listen), Claudes sist
 
 ## Varsler
 
-Trykk «Varsle meg når en agent trenger meg» nederst på siden. Macen sender da push-varsler (Web Push) når en agent trenger deg, blir ferdig, eller når noe feiler, også når appen på mobilen er lukket. «Send testvarsel» sjekker at det virker.
+Åpne menyen og velg «Innstillinger for varsler». Slå på «Vis varsler her» på hver enhet som skal varsles. Macen sender da push-varsler (Web Push), også når appen på mobilen er lukket. «Send testvarsel» sjekker at det virker, og går utenom reglene under.
+
+Resten av innstillingene gjelder alle enhetene dine og lagres i `~/agent-status/.settings.json`:
+
+- **Varsle meg når:** en agent trenger deg, noe feiler, en agent er ferdig (eventuelt bare etter oppgaver på minst 1, 5 eller 15 minutter), eller noe nytt starter (av fra start). Du kan slå av ferdig og startet for undersesjoner.
+- **Vent mens jeg er ved Macen** (på fra start): er tastatur eller mus brukt de siste to minuttene og skjermen ikke er låst, venter varslet. Når du har gått, varsles det som fortsatt trenger deg eller har feilet. Ferdig og startet varsles bare hvis du ikke har brukt Macen etterpå. Finnes ikke når boardet kjører på en server eller på noe annet enn macOS.
+- **Stilletimer** (av fra start): ingen varsler i tidsrommet. Det som fortsatt gjelder etterpå, kommer i ett samlet varsel. Klokka følger tidssonen til enheten som sist endret innstillingene.
+
+Varsler som venter, ligger bare i minnet. Starter serveren på nytt, sendes de ikke.
 
 Tallet på app-ikonet viser hvor mange tråder som trenger deg, samme tall som i overskriften. Det følger med når appen er åpen og oppdateres av hvert varsel når den er lukket. Svarer du fra Macen, går tallet på mobilen ned ved neste varsel eller når du åpner appen: iOS tillater ikke push uten et synlig varsel.
 
