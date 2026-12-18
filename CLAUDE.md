@@ -19,7 +19,7 @@ Statusboard for Claude Code-agenter, script og CI. Node 18+, ingen avhengigheter
 - Bump `version` i `package.json` (semver) i samme commit som en endring brukerne merker. Appen sammenligner den med `origin/main` og tilbyr oppdatering; uten bump ser ingen endringen.
 - Tag utgivelser `vX.Y.Z` og push taggen.
 - Endrer du filer som service workeren cacher (`SHELL` i `public/sw.js`), bump `CACHE`.
-- Kjør `npm test` før commit. Sjekk UI i nettleseren på 375 px og desktop, lys og mørk.
+- Kjør `npm test` før commit. Den kjører `node --test test/*.test.js` (Node 22 tar ikke en mappe), så nye tester må hete `*.test.js` og ligge rett i `test/`. Sjekk UI i nettleseren på 375 px og desktop, lys og mørk.
 - Ingen nye avhengigheter uten å spørre.
 - Animasjoner: Animate.css-utdrag i `index.html` (headShake, bounceIn). Lista tegnes på nytt hvert 20. sekund, så sett `animate__`-klasser bare i første tegning etter en endring (`S.changed`). I `render()` glir nye rader inn og rader som bytter plass glir dit (FLIP, WAAPI); ingenting animeres ved første tegning. Respekter `still()` (redusert bevegelse: bare opasitet).
 - Detaljarket tegnes bare på nytt når signaturen (`sheet.dataset.sig`) endrer seg, og beholder åpne `details[data-k]`, rulling og fokus. Over 1200 px står det fast ved siden av lista (`body.docked`).
