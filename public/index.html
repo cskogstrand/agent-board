@@ -536,8 +536,10 @@ function subLine(a){
   const what = r.map(s => s.desc || s.type).join(', ');
   return `<span class="subs">${icon('bot')}<span>${r.length===1 ? '1 subagent' : r.length+' subagenter'}: ${esc(what)}</span></span>`;
 }
+// Undersesjoner som trenger deg eller jobber, står over de ferdige; ellers i startrekkefølge.
+const byState = ks => ks.sort((x,y) => RANK[gview(x)]-RANK[gview(y)]);
 function treeHTML(a){
-  const ks = shown(a);
+  const ks = byState(shown(a));
   return ks.length ? `<div class="tree" role="group" aria-label="Undersesjoner av ${esc(label(a))}">${ks.map(k => rowHTML(k, {proj:false})).join('')}</div>` : '';
 }
 function render(){
@@ -798,7 +800,7 @@ function renderSheet(){
     ${td.length?`<div class="block"><h3>Plan, ${doneN} av ${td.length} gjort</h3><div class="bar"><i style="transform:scaleX(${ratio})"></i></div><ul class="todos">${td.map(x=>`<li class="${x.status}"><span class="t">${tdMark(x.status)}</span><span>${esc(x.content)}</span></li>`).join('')}</ul></div>`:''}
     ${a.lastMessage?`<div class="block"><h3>${failed?`Siste svar, før ${esc(failed.name)} feilet`: v==='need' ? 'Det den skrev' : v==='working' ? 'Forrige svar' : 'Siste svar'}</h3><div class="answer">${md(a.lastMessage)}</div></div>`:''}
     ${!isCC && a.detail && !failed?`<div class="block"><h3>Utdata</h3><pre class="out">${esc(a.detail)}</pre></div>`:''}
-    ${subs(a).length?`<div class="block kids"><h3>Undersesjoner</h3>${subs(a).map(k=>rowHTML(k,{kid:true, proj:false})).join('')}</div>`:''}
+    ${subs(a).length?`<div class="block kids"><h3>Undersesjoner</h3>${byState(subs(a)).map(k=>rowHTML(k,{kid:true, proj:false})).join('')}</div>`:''}
     ${sa.length?`<div class="block"><h3>Subagenter${saRun.length?`, ${saRun.length} jobber`:''}</h3>${saRun.length?`<ul class="sublist">${saRun.map(saLi).join('')}</ul>`:''}${saDone.length?`<details class="more" data-k="subdone"><summary>${icon('chev')}${saDone.length} ferdig${saDone.length>1?'e':''}</summary><ul class="sublist">${saDone.map(saLi).join('')}</ul></details>`:''}</div>`:''}
     ${ks.length?`<div class="block kids"><h3>Script og CI</h3>${ks.map(k=>rowHTML(k,{kid:true})).join('')}</div>`:''}
 
