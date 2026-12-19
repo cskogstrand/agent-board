@@ -536,8 +536,9 @@ function subLine(a){
   const what = r.map(s => s.desc || s.type).join(', ');
   return `<span class="subs">${icon('bot')}<span>${r.length===1 ? '1 subagent' : r.length+' subagenter'}: ${esc(what)}</span></span>`;
 }
-// Undersesjoner som trenger deg eller jobber, står over de ferdige; ellers i startrekkefølge.
-const byState = ks => ks.sort((x,y) => RANK[gview(x)]-RANK[gview(y)]);
+// Undersesjoner som trenger deg eller jobber, står over de ferdige, i startrekkefølge. De ferdige står nyest først.
+const fin = k => Math.min(RANK[gview(k)], RANK.done);
+const byState = ks => ks.sort((x,y) => fin(x)-fin(y) || (fin(x)===RANK.done ? t(y.statusSince || y.updated)-t(x.statusSince || x.updated) : 0));
 function treeHTML(a){
   const ks = byState(shown(a));
   return ks.length ? `<div class="tree" role="group" aria-label="Undersesjoner av ${esc(label(a))}">${ks.map(k => rowHTML(k, {proj:false})).join('')}</div>` : '';
