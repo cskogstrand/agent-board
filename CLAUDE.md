@@ -17,7 +17,7 @@ Statusboard for Claude Code-agenter, script og CI. Node 18+, ingen avhengigheter
 
 ## Regler
 - Bump `version` i `package.json` (semver) i samme commit som en endring brukerne merker. Appen sammenligner den med `origin/main` og tilbyr oppdatering; uten bump ser ingen endringen.
-- Utgivelse: merge til `main` og push. Ikke tag selv; brukeren kjører et eget deployscript som tagger `vX.Y.Z` og deployer.
+- Tag utgivelser `vX.Y.Z` og push taggen.
 - Endrer du filer som service workeren cacher (`SHELL` i `public/sw.js`), bump `CACHE`.
 - Kjør `npm test` før commit. Den kjører `node --test test/*.test.js` (Node 22 tar ikke en mappe), så nye tester må hete `*.test.js` og ligge rett i `test/`. Sjekk UI i nettleseren på 375 px og desktop, lys og mørk.
 - Ingen nye avhengigheter uten å spørre.
