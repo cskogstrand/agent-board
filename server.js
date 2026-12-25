@@ -26,6 +26,7 @@ if (args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
   console.log(`Agent Board
 
   agent-board up        start i bakgrunnen (på Mac også ved innlogging), del via Tailscale (HTTPS) og vis mobil-lenke + QR
+  agent-board up --own-name   (Mac) gi boardet en egen Tailscale-node: https://agent-board.<tailnet>.ts.net
   agent-board down      stopp serveren og Tailscale-delingen
   agent-board status    vis om den kjører og hvor
   agent-board url       vis mobil-lenken og QR-koden igjen
@@ -38,7 +39,7 @@ if (args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
 const SERVER = process.env.AGENT_BOARD_MODE === 'server';
 if (SUB.includes(args[0])) {
   if (SERVER) { console.error(`«${args[0]}» er ikke tilgjengelig i servermodus.`); process.exit(1); }
-  require('./lib/ctl')[args[0]]().catch((e) => { console.error(e); process.exit(1); });
+  require('./lib/ctl')[args[0]](args.slice(1)).catch((e) => { console.error(e); process.exit(1); });
   return;
 }
 const TS = !SERVER && args.includes('--tailscale');

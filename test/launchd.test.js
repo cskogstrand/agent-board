@@ -7,7 +7,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { plist, nodePath } = require('../lib/launchd');
 
-const opts = { node: '/bin/node', script: '/a & b/<x>/server.js', log: '/tmp/l.log', env: { PATH: '/bin', PORT: '4999', HEMMELIG: 'x' } };
+const opts = { args: ['/bin/node', '/a & b/<x>/server.js'], log: '/tmp/l.log', env: { PATH: '/bin', PORT: '4999', HEMMELIG: 'x' } };
 
 test('plist escaper stier og tar bare med kjente variabler', () => {
   const x = plist(opts);
@@ -18,7 +18,7 @@ test('plist escaper stier og tar bare med kjente variabler', () => {
 
 test('plist er gyldig for macOS', { skip: process.platform !== 'darwin' }, () => {
   const j = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', '-'], { input: plist(opts), encoding: 'utf8' }));
-  assert.deepStrictEqual(j.ProgramArguments, [opts.node, opts.script]);
+  assert.deepStrictEqual(j.ProgramArguments, opts.args);
   assert.strictEqual(j.KeepAlive, true);
 });
 

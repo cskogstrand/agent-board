@@ -36,6 +36,28 @@ På Mac legger `up` serveren inn i launchd (`~/Library/LaunchAgents/no.agent-boa
 
 Første gang `tailscale serve` kjøres, kan den be deg slå på HTTPS-sertifikater for tailneten. `--bg` gjør at oppsettet overlever omstart. Slå det av igjen med `tailscale serve --https=443 off`.
 
+### Eget navn i tailneten (Mac)
+
+Vanligvis bruker boardet port 443 på Macens eget Tailscale-navn. Trenger du 443 til noe annet, kan boardet få sin egen node og adressen `https://agent-board.<tailnet>.ts.net`:
+
+```bash
+brew install tailscale       # ikke kjør «brew services start tailscale»
+agent-board up --own-name    # åpne innloggingslenken den viser
+```
+
+Det kjøres én gang. Etterpå bruker `up`, `down`, `status` og `url` den nye noden. Svarer den ikke, sier de fra og bruker ikke Macens navn i stedet. Tailscale-appen på Macen røres ikke.
+
+- Noden er en ekstra `tailscaled` uten root, startet av launchd (`~/Library/LaunchAgents/no.agent-board.tailscale.plist`). `down` stopper den, `up` starter den igjen.
+- Den kjører i en sandkasse (`sandbox-exec`) som bare slipper den til boardets port på Macen. Uten den ville tailneten nådd alt som lytter på `localhost`.
+- Er navnet opptatt, legger Tailscale til `-1`, og kommandoen sier fra.
+- Den gamle ruta på Macens navn blir stående. Når den nye adressen svarer, viser kommandoen hvordan du fjerner den gamle.
+- Nøkkelen til noden utløper som for andre maskiner (180 dager er vanlig). Kjør `agent-board up --own-name` igjen, eller slå av utløp for noden i Tailscales adminside.
+- Nodens private nøkkel ligger i `~/agent-status/.tailscale/`. Ikke del mappen.
+- Etter `brew upgrade tailscale` kjører den gamle versjonen til du tar `down` og `up`.
+- Angre: `agent-board down`, slett `~/agent-status/.tailscale/`, fjern maskinen i adminsiden og kjør `agent-board up`.
+
+**Mobilen må settes opp på nytt når adressen endres:** åpne lenken fra `agent-board url`, legg appen på Hjem-skjermen, slå på varsler der, og slett den gamle appen. Ellers får du doble varsler.
+
 Nøkkelen kreves også gjennom Tailscale. Har du ingen nøkkel, får du en innloggingsside der du kan lime den inn.
 
 Uten HTTPS (`agent-board --tailscale`, som gir `http://100.x.x.x:4777`) kan du fortsatt legge appen på Hjem-skjermen på iPhone, men den virker ikke uten nett, og du får ingen varsler.
