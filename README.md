@@ -48,7 +48,7 @@ agent-board up --own-name    # åpne innloggingslenken den viser
 Det kjøres én gang. Etterpå bruker `up`, `down`, `status` og `url` den nye noden. Svarer den ikke, sier de fra og bruker ikke Macens navn i stedet. Tailscale-appen på Macen røres ikke.
 
 - Noden er en ekstra `tailscaled` uten root, startet av launchd (`~/Library/LaunchAgents/no.agent-board.tailscale.plist`). `down` stopper den, `up` starter den igjen.
-- Den kjører i en sandkasse (`sandbox-exec`) som bare slipper den til boardets port på Macen. Uten den ville tailneten nådd alt som lytter på `localhost`.
+- Den kjører i en sandkasse (`sandbox-exec`) som på Macen bare slipper den til boardets port og til Tailscale-appen (UDP 41641). Uten den ville tailneten nådd alt som lytter på `localhost`.
 - Er navnet opptatt, legger Tailscale til `-1`, og kommandoen sier fra.
 - Den gamle ruta på Macens navn blir stående. Når den nye adressen svarer, viser kommandoen hvordan du fjerner den gamle.
 - Nøkkelen til noden utløper som for andre maskiner (180 dager er vanlig). Kjør `agent-board up --own-name` igjen, eller slå av utløp for noden i Tailscales adminside.

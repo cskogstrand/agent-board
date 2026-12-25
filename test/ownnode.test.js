@@ -82,7 +82,7 @@ test('--own-name setter opp noden, og up/status/url/down bruker bare den', mac, 
   assert.deepStrictEqual(s.changes(), ['own up --hostname=agent-board --accept-dns=false --shields-up', ...serve]);
   assert.strictEqual(fs.statSync(s.p('status', '.tailscale')).mode & 0o777, 0o700);
   const x = fs.readFileSync(s.plist, 'utf8');
-  for (const want of ['--tun=userspace-networking', '--port=0', `localhost:${s.port}`, '<key>TS_LOGS_DIR</key>']) assert.ok(x.includes(want), want);
+  for (const want of ['--tun=userspace-networking', '--port=0', `(remote tcp "localhost:${s.port}")`, '<string>/dev/null</string>', '<key>TS_LOGS_DIR</key>']) assert.ok(x.includes(want), want);
   assert.ok(!x.includes('<key>PORT</key>')); // tailscaled ville brukt den som UDP-port
 
   const up = await s.run(['up']);
@@ -149,16 +149,39 @@ test('uten tailscaled, og med for lang sti', mac, async (t) => {
   assert.deepStrictEqual(s.changes(), []);
 });
 
-test('sandkassen slipper bare boardets port gjennom på localhost', mac, async (t) => {
+test('up bytter ut en node som kjører med et eldre oppsett', mac, async (t) => {
+  const s = await setup(t);
+  await s.run(['up', '--own-name']);
+  const now = fs.readFileSync(s.plist, 'utf8');
+  fs.writeFileSync(s.plist, now.replace('(allow network-outbound (remote udp "localhost:41641"))', ''));
+  assert.notStrictEqual(fs.readFileSync(s.plist, 'utf8'), now);
+  assert.strictEqual((await s.run(['up'])).code, 0);
+  assert.strictEqual(fs.readFileSync(s.plist, 'utf8'), now);
+  assert.strictEqual(fs.readFileSync(s.p('launchctl.log'), 'utf8').match(/^(bootout|bootstrap) .*tailscale(\.plist)?$/gm).map((l) => l.split(' ')[0]).join(), 'bootstrap,bootout,bootstrap');
+});
+
+test('sandkassen slipper bare boardets TCP-port og UDP 41641 gjennom til Macens adresser', mac, async (t) => {
   const s = await setup(t);
   await s.run(['up', '--own-name']);
   const profile = /<string>(\(version 1\).*?)<\/string>/.exec(fs.readFileSync(s.plist, 'utf8'))[1];
+  const lan = Object.values(os.networkInterfaces()).flat().filter((i) => !i.internal && !i.scopeid).map((i) => i.address);
   const other = http.createServer((q, r) => r.end('hemmelig'));
-  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  await new Promise((r) => other.listen(0, r));
   t.after(() => { other.closeAllConnections(); other.close(); });
-  const get = (port) => new Promise((r) => spawn('/usr/bin/sandbox-exec', ['-p', profile, '/usr/bin/curl', '-s', '-m', '5', `http://127.0.0.1:${port}`], { stdio: 'ignore' }).on('close', r));
-  assert.strictEqual(await get(s.port), 0);
-  assert.notStrictEqual(await get(other.address().port), 0);
+  const probe = `
+    const net=require('net'),dgram=require('dgram');
+    const tcp=(p,h)=>new Promise(r=>{const c=net.connect(p,h,()=>{c.destroy();r('ok')}).on('error',e=>r(e.code))});
+    const udp=(p,h)=>new Promise(r=>{const c=dgram.createSocket(h.includes(':')?'udp6':'udp4');c.on('error',e=>r(e.code));c.send('x',p,h,e=>{c.close();r(e?e.code:'ok')})});
+    (async()=>{const [board,other,...hosts]=JSON.parse(process.argv[1]),o={board:await tcp(board,'127.0.0.1')};
+    for(const h of hosts)o[h]=[await tcp(other,h),await udp(41641,h),await udp(other,h),await udp(board,h),await udp(53,h)].join();
+    console.log(JSON.stringify(o))})()`;
+  const hosts = ['127.0.0.1', '::1', ...lan];
+  const out = await new Promise((r) => {
+    const c = spawn('/usr/bin/sandbox-exec', ['-p', profile, process.execPath, '-e', probe, JSON.stringify([Number(s.port), other.address().port, ...hosts])], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let o = ''; c.stdout.on('data', (d) => { o += d; }); c.on('close', () => r(o));
+  });
+  t.diagnostic(`${hosts.length} adresser`);
+  assert.deepStrictEqual(JSON.parse(out), { board: 'ok', ...Object.fromEntries(hosts.map((h) => [h, 'EPERM,ok,EPERM,EPERM,EPERM'])) });
 });
 
 test('nodens tilstand kan ikke hentes over HTTP og blir ikke lest som hendelser', async (t) => {
