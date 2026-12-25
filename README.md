@@ -23,10 +23,12 @@ Anbefalt oppsett er HTTPS via Tailscale. Det kreves for at appen kan installeres
 agent-board up       # starter i bakgrunnen, deler via Tailscale og skriver ut mobil-lenken (+ QR med qrencode)
 agent-board status   # kjører den? er den delt?
 agent-board url      # vis lenken og QR-koden igjen
-agent-board down     # stopp alt
+agent-board down     # stopp alt, også autostarten
 ```
 
-`up` gjør det samme som `agent-board` + `tailscale serve --bg 4777` + å slå opp nøkkelen. Har du `qrencode` (`brew install qrencode`), får du en QR-kode i terminalen som du kan skanne med mobilen. Serveren fortsetter å kjøre etter at du lukker terminalen, men ikke etter at Macen er startet på nytt.
+`up` gjør det samme som `agent-board` + `tailscale serve --bg 4777` + å slå opp nøkkelen. Har du `qrencode` (`brew install qrencode`), får du en QR-kode i terminalen som du kan skanne med mobilen. Serveren fortsetter å kjøre etter at du lukker terminalen.
+
+På Mac legger `up` serveren inn i launchd (`~/Library/LaunchAgents/no.agent-board.plist`). Da starter den når du logger inn, og på nytt hvis den krasjer. Kjør `up` én gang, så er det gjort. `down` stopper den og fjerner autostarten. `PATH`, `PORT`, `AGENT_STATUS_DIR` og `AGENT_BOARD_INGEST_TOKEN` lagres slik de var da du kjørte `up`: endrer du dem, eller flytter mappen, kjør `down` og `up` igjen. På Linux må du starte den selv etter omstart.
 
 1. Åpne lenken fra `agent-board up` på mobilen.
 2. **iPhone:** trykk Del → «Legg til på Hjem-skjerm». **Android:** trykk ⋮ → «Installer app».

@@ -25,7 +25,7 @@ const SUB = ['up', 'down', 'status', 'url'];
 if (args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
   console.log(`Agent Board
 
-  agent-board up        start i bakgrunnen, del via Tailscale (HTTPS) og vis mobil-lenke + QR
+  agent-board up        start i bakgrunnen (på Mac også ved innlogging), del via Tailscale (HTTPS) og vis mobil-lenke + QR
   agent-board down      stopp serveren og Tailscale-delingen
   agent-board status    vis om den kjører og hvor
   agent-board url       vis mobil-lenken og QR-koden igjen
@@ -521,6 +521,7 @@ function restart() {
   console.log('Oppdatert. Starter på nytt…');
   setTimeout(() => {
     for (const srv of servers) { srv.close(); srv.closeAllConnections(); }
+    if (require('./lib/launchd').managed) process.exit(0); // KeepAlive starter den nye koden
     const child = require('child_process').spawn(process.execPath, [__filename, ...args.filter((a) => a !== '--open')], {
       detached: true, stdio: ['ignore', 'inherit', 'inherit'], env: process.env,
     });
